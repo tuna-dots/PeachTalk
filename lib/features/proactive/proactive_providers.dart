@@ -16,6 +16,7 @@ import 'proactive_models.dart';
 import 'proactive_scheduler.dart';
 
 const _proactiveSettingsKey = 'peachtalk_proactive_settings_v1';
+const proactiveLastSentUtcKey = 'peachtalk_last_proactive_sent_utc_v1';
 
 final localNotificationServiceProvider = Provider<LocalNotificationService>(
   (ref) => LocalNotificationService(),
@@ -45,8 +46,14 @@ class ProactiveSettingsController extends AsyncNotifier<ProactiveSettings> {
     return const ProactiveSettings();
   }
 
-  Future<void> setEnabled(bool enabled) =>
-      _update((current) => _copy(current, enabled: enabled));
+  Future<void> setEnabled(bool enabled) async {
+    await _update((current) => _copy(current, enabled: enabled));
+    unawaited(
+      ref
+          .read(localNotificationServiceProvider)
+          .syncBackgroundSchedule(enabled: enabled),
+    );
+  }
 
   Future<void> setUnansweredReactionEnabled(bool enabled) =>
       _update((current) => _copy(current, unansweredReactionEnabled: enabled));
@@ -109,6 +116,11 @@ class ProactiveSettingsController extends AsyncNotifier<ProactiveSettings> {
   Future<void> applySyncedSettings(ProactiveSettings synced) async {
     await _store.write(_proactiveSettingsKey, jsonEncode(synced.toJson()));
     state = AsyncData(synced);
+    unawaited(
+      ref
+          .read(localNotificationServiceProvider)
+          .syncBackgroundSchedule(enabled: synced.enabled),
+    );
   }
 
   ProactiveSettings _copy(
@@ -184,6 +196,14 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
         ref.read(aiSettingsControllerProvider).value?.includeFanonMemes ??
         false,
     onNotification: (event) {
+      unawaited(
+        ref
+            .read(secureKeyValueStoreProvider)
+            .write(
+              proactiveLastSentUtcKey,
+              event.createdAtUtc.toUtc().toIso8601String(),
+            ),
+      );
       ref.read(latestProactiveBannerProvider.notifier).show(event);
       unawaited(
         ref

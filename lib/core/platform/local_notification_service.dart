@@ -28,8 +28,7 @@ class LocalNotificationService {
     'com.peachtalk/notifications',
   );
 
-  bool get _isFlutterTest =>
-      Platform.environment.containsKey('FLUTTER_TEST');
+  bool get _isFlutterTest => Platform.environment.containsKey('FLUTTER_TEST');
 
   Future<bool> requestPermission() async {
     if (_isFlutterTest) {
@@ -80,7 +79,8 @@ class LocalNotificationService {
     if (Platform.isWindows) {
       final escapedTitle = escapeToastXml(title);
       final escapedBody = escapeToastXml(body);
-      final script = '''
+      final script =
+          '''
 \$appIdPath = 'HKCU:\\SOFTWARE\\Classes\\AppUserModelId\\PeachTalk'
 if (-not (Test-Path \$appIdPath)) {
   New-Item -Path \$appIdPath -Force | Out-Null
@@ -105,6 +105,19 @@ New-ItemProperty -Path \$appIdPath -Name 'DisplayName' -Value 'PeachTalk' -Prope
       } catch (_) {
         return;
       }
+    }
+  }
+
+  Future<void> syncBackgroundSchedule({required bool enabled}) async {
+    if (_isFlutterTest || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>(
+        enabled ? 'scheduleBackgroundWork' : 'cancelBackgroundWork',
+      );
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
     }
   }
 }
