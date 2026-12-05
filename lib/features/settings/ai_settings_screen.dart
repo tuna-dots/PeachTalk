@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -847,14 +848,16 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     ),
                     const SizedBox(height: 16),
                     _buildProactiveSettingsSection(),
-                    const SizedBox(height: 16),
-                    _SyncSettingsSection(
-                      emailController: _syncEmailController,
-                      passwordController: _syncPasswordController,
-                      onSignIn: _signInToSync,
-                      onSignUp: _signUpToSync,
-                      onSignOut: _signOutFromSync,
-                    ),
+                    if (configuredSyncBackend != SyncBackend.none) ...[
+                      const SizedBox(height: 16),
+                      _SyncSettingsSection(
+                        emailController: _syncEmailController,
+                        passwordController: _syncPasswordController,
+                        onSignIn: _signInToSync,
+                        onSignUp: _signUpToSync,
+                        onSignOut: _signOutFromSync,
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _SettingsSection(
                       title: '데이터 관리',
@@ -937,9 +940,15 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('선톡 기기 알림 (폰 / PC)'),
-            subtitle: const Text(
-              '선톡이나 읽씹 반응이 오면 휴대폰 상단바나 Windows 알림창으로 알려 줍니다.',
+            title: Text(
+              configuredSyncBackend == SyncBackend.none && Platform.isWindows
+                  ? '선톡 Windows 알림'
+                  : '선톡 기기 알림 (폰 / PC)',
+            ),
+            subtitle: Text(
+              configuredSyncBackend == SyncBackend.none && Platform.isWindows
+                  ? '선톡이나 읽씹 반응이 오면 Windows 알림창으로 알려 줍니다.'
+                  : '선톡이나 읽씹 반응이 오면 휴대폰 상단바나 Windows 알림창으로 알려 줍니다.',
             ),
             value: settings.osNotificationsEnabled,
             onChanged: controller.setOsNotificationsEnabled,
@@ -949,7 +958,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             child: OutlinedButton.icon(
               onPressed: _sendTestNotification,
               icon: const Icon(Icons.notifications_active_outlined),
-              label: const Text('기기 알림 권한 확인 · 테스트 알림'),
+              label: Text(
+                configuredSyncBackend == SyncBackend.none && Platform.isWindows
+                    ? 'Windows 알림 테스트'
+                    : '기기 알림 권한 확인 · 테스트 알림',
+              ),
             ),
           ),
           const SizedBox(height: 8),
