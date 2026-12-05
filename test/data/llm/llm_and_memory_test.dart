@@ -1,0 +1,611 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:peachtalk/core/utils/utc_clock.dart';
+import 'package:peachtalk/data/llm/llm_provider.dart';
+import 'package:peachtalk/data/llm/memory_summarizer.dart';
+import 'package:peachtalk/data/llm/prompt_assembler.dart';
+import 'package:peachtalk/data/llm/providers/byok_llm_provider.dart';
+import 'package:peachtalk/data/llm/providers/chatgpt_oauth_provider.dart';
+import 'package:peachtalk/data/llm/reply_parser.dart';
+import 'package:peachtalk/data/llm/secure_credential_store.dart';
+import 'package:peachtalk/data/local/app_database.dart';
+import 'package:peachtalk/data/local/drift_repository.dart';
+import 'package:peachtalk/data/local/models/local_models.dart';
+
+void main() {
+  const promptPayload = LlmPromptPayload(
+    systemPrompt: '항상 차분하게 대화한다.',
+    typingStyle: '짧은 문장과 줄임말을 쓴다.',
+    teacherDisplayName: '선생님A',
+    sharedNotes: '복숭아를 좋아한다.',
+    memoryText: '- 내일 도서관에서 만나기로 함',
+    moodState: '서운함',
+    moodNote: '선생님의 답장을 기다리는 중',
+    recentMessages: [
+      LlmPromptMessage(sender: 'teacher', content: '안녕?'),
+      LlmPromptMessage(sender: 'student', content: '응, 안녕.'),
+    ],
+  );
+
+  group('PromptAssembler', () {
+    test('embeds Korean current time context', () {
+      final hint = buildCurrentTimeContextHint(
+        DateTime(2026, 10, 17, 19, 30),
+        lastMessageLocal: DateTime(2026, 10, 17, 15, 20),
+      );
+      final payload = LlmPromptPayload(
+        systemPrompt: promptPayload.systemPrompt,
+        typingStyle: promptPayload.typingStyle,
+        teacherDisplayName: promptPayload.teacherDisplayName,
+        sharedNotes: promptPayload.sharedNotes,
+        memoryText: promptPayload.memoryText,
+        recentMessages: promptPayload.recentMessages,
+        currentContextHint: hint,
+      );
+
+      expect(hint, contains('토요일(주말)'));
+      expect(hint, contains('오후 7시 30분'));
+      expect(hint, contains('저녁'));
+      expect(hint, contains('가을'));
+      expect(hint, contains('약 4시간 전'));
+      expect(
+        PromptAssembler().assembleChatPrompt(payload).systemInstruction,
+        contains('현재 시각 및 상황 맥락:\n$hint'),
+      );
+    });
+
+    test('embeds all public context and explicitly forbids hidden stats', () {
+      final assembled = PromptAssembler().assembleChatPrompt(promptPayload);
+
+      expect(assembled.systemInstruction, contains(promptPayload.systemPrompt));
+      expect(assembled.systemInstruction, contains(promptPayload.typingStyle));
+      expect(
+        assembled.systemInstruction,
+        contains(promptPayload.teacherDisplayName),
+      );
+      expect(assembled.systemInstruction, contains(promptPayload.sharedNotes));
+      expect(assembled.systemInstruction, contains(promptPayload.memoryText));
+      expect(assembled.systemInstruction, contains(promptPayload.moodState));
+      expect(assembled.systemInstruction, contains(promptPayload.moodNote));
+      expect(assembled.systemInstruction, contains('숫자형 호감도'));
+      expect(assembled.systemInstruction, contains('숨겨진 상태값'));
+      expect(assembled.systemInstruction, contains('절대 출력하지 마'));
+      expect(assembled.systemInstruction, contains('감정 기복'));
+      expect(assembled.messages, hasLength(2));
+      expect(assembled.messages[0].sender, 'teacher');
+      expect(assembled.messages[0].content, '안녕?');
+      expect(assembled.messages[1].sender, 'student');
+      expect(assembled.messages[1].content, '응, 안녕.');
+    });
+
+    test('includes fanon meme guidance only when explicitly enabled', () {
+      const fanonMemePrompt = '팬덤에서는 복숭아 애호가로 유명하다.';
+      const disabledPayload = LlmPromptPayload(
+        systemPrompt: '학생 페르소나',
+        typingStyle: '간결한 말투',
+        teacherDisplayName: '선생님',
+        sharedNotes: '',
+        memoryText: '',
+        recentMessages: [],
+        fanonMemePrompt: fanonMemePrompt,
+      );
+      const enabledPayload = LlmPromptPayload(
+        systemPrompt: '학생 페르소나',
+        typingStyle: '간결한 말투',
+        teacherDisplayName: '선생님',
+        sharedNotes: '',
+        memoryText: '',
+        recentMessages: [],
+        fanonMemePrompt: fanonMemePrompt,
+        includeFanonMemes: true,
+      );
+
+      final assembler = PromptAssembler();
+      expect(
+        assembler.assembleChatPrompt(disabledPayload).systemInstruction,
+        isNot(contains(fanonMemePrompt)),
+      );
+      expect(
+        assembler.assembleChatPrompt(enabledPayload).systemInstruction,
+        contains(fanonMemePrompt),
+      );
+    });
+  });
+
+  group('parseStructuredLlmReply', () {
+    test('parses clean JSON', () {
+      final result = parseStructuredLlmReply(
+        '{"messages":["첫 번째","두 번째"],"choices":["가","나"]}',
+      );
+
+      expect(result.messages, ['첫 번째', '두 번째']);
+      expect(result.choices, ['가', '나']);
+    });
+
+    test('parses a valid mood update', () {
+      final result = parseStructuredLlmReply(
+        '{"messages":["흥"],"mood":{"state":"삐짐","note":"조금 삐진 상태"}}',
+      );
+
+      expect(result.moodUpdate?.state, '삐짐');
+      expect(result.moodUpdate?.note, '조금 삐진 상태');
+    });
+
+    test('ignores an invalid mood state safely', () {
+      final result = parseStructuredLlmReply(
+        '{"messages":["괜찮아"],"mood":{"state":"폭주","note":"무시할 값"}}',
+      );
+
+      expect(result.messages, ['괜찮아']);
+      expect(result.moodUpdate, isNull);
+    });
+
+    test('parses markdown JSON fences and truncates choices to two', () {
+      final result = parseStructuredLlmReply('''
+```json
+{"messages":["좋아"],"choices":["하나","둘","셋"]}
+```
+''');
+
+      expect(result.messages, ['좋아']);
+      expect(result.choices, ['하나', '둘']);
+    });
+
+    test('falls back to plain-text bubbles without throwing', () {
+      late LlmReplyResult result;
+      expect(
+        () => result = parseStructuredLlmReply('첫 문장.\n둘째 문장.'),
+        returnsNormally,
+      );
+      expect(result.messages, ['첫 문장.', '둘째 문장.']);
+      expect(result.choices, isEmpty);
+    });
+  });
+
+  group('SecureCredentialStore', () {
+    test('round-trips the include-fanon-memes setting', () async {
+      final store = SecureCredentialStore(InMemorySecureKeyValueStore());
+
+      expect((await store.loadSettings()).includeFanonMemes, isFalse);
+      await store.saveIncludeFanonMemes(true);
+      expect((await store.loadSettings()).includeFanonMemes, isTrue);
+      await store.saveIncludeFanonMemes(false);
+      expect((await store.loadSettings()).includeFanonMemes, isFalse);
+    });
+
+    test(
+      'keeps host id on sign-out and round-trips BYOK configuration',
+      () async {
+        final store = SecureCredentialStore(InMemorySecureKeyValueStore());
+        final credentials = ChatGptOAuthCredentials(
+          extAgentHostId: 'stable-host',
+          clientId: 'client',
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          expiresAtUtc: DateTime.utc(2030),
+          model: 'gpt-test',
+        );
+        const byok = ByokConfig(
+          preset: ByokPreset.openrouter,
+          baseUrl: 'https://openrouter.example/v1',
+          model: 'vendor/model',
+          apiKey: 'byok-secret',
+        );
+
+        await store.saveChatGptCredentials(credentials);
+        await store.saveByokConfig(byok);
+        await store.clearChatGptSession();
+        final loaded = await store.loadSettings();
+
+        expect(loaded.oauth.extAgentHostId, 'urn:uuid:stable-host');
+        expect(loaded.oauth.accessToken, isEmpty);
+        expect(loaded.oauth.refreshToken, isEmpty);
+        expect(loaded.byok.preset, ByokPreset.openrouter);
+        expect(loaded.byok.baseUrl, byok.baseUrl);
+        expect(loaded.byok.model, byok.model);
+        expect(loaded.byok.apiKey, byok.apiKey);
+      },
+    );
+  });
+
+  group('ByokLlmProvider', () {
+    test(
+      'OpenAI preset sends bearer auth and parses multiple bubbles',
+      () async {
+        final credentials = SecureCredentialStore(
+          InMemorySecureKeyValueStore(),
+        );
+        await credentials.saveByokConfig(
+          const ByokConfig(
+            preset: ByokPreset.openai,
+            baseUrl: 'https://api.example/v1/',
+            model: 'gpt-test',
+            apiKey: 'openai-key',
+          ),
+        );
+        final client = MockClient((request) async {
+          expect(
+            request.url.toString(),
+            'https://api.example/v1/chat/completions',
+          );
+          expect(request.headers['authorization'], 'Bearer openai-key');
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['model'], 'gpt-test');
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'content':
+                        '{"messages":["첫 말풍선","둘째 말풍선"],"choices":["답장"]}',
+                  },
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+
+        final result = await ByokLlmProvider(
+          credentialStore: credentials,
+          httpClient: client,
+        ).generateReply(promptPayload);
+
+        expect(result.messages, ['첫 말풍선', '둘째 말풍선']);
+        expect(result.choices, ['답장']);
+      },
+    );
+
+    test(
+      'Ollama preset omits authorization and succeeds without an API key',
+      () async {
+        final credentials = SecureCredentialStore(
+          InMemorySecureKeyValueStore(),
+        );
+        await credentials.saveByokConfig(
+          const ByokConfig(
+            preset: ByokPreset.ollama,
+            baseUrl: 'http://localhost:11434/v1',
+            model: 'llama3.2',
+            apiKey: '',
+          ),
+        );
+        final client = MockClient((request) async {
+          expect(request.url.path, '/v1/chat/completions');
+          expect(request.headers.containsKey('authorization'), isFalse);
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': '{"messages":["올라마 응답"]}'},
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        final provider = ByokLlmProvider(
+          credentialStore: credentials,
+          httpClient: client,
+        );
+        expect(await provider.isConfigured(), isTrue);
+        expect((await provider.generateReply(promptPayload)).messages, [
+          '올라마 응답',
+        ]);
+      },
+    );
+  });
+
+  group('ChatGptOAuthProvider', () {
+    final responsesEndpoint = Uri.parse('https://chat.example/responses');
+    final tokenEndpoint = Uri.parse('https://auth.example/token');
+
+    test(
+      'sends non-stored streaming request and concatenates SSE deltas',
+      () async {
+        final credentials = SecureCredentialStore(
+          InMemorySecureKeyValueStore(),
+        );
+        await credentials.saveChatGptCredentials(
+          ChatGptOAuthCredentials(
+            extAgentHostId: 'host',
+            clientId: 'client',
+            accessToken: 'valid-token',
+            refreshToken: 'refresh',
+            expiresAtUtc: DateTime.utc(2031),
+            model: 'gpt-stream',
+          ),
+        );
+        final client = MockClient((request) async {
+          expect(request.url, responsesEndpoint);
+          expect(request.headers['authorization'], 'Bearer valid-token');
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['store'], isFalse);
+          expect(body['stream'], isTrue);
+          return http.Response(
+            'data: {"type":"response.output_text.delta","delta":"{\\"messages\\":[\\"SSE"}'
+            '\n\n'
+            'data: {"type":"response.output_text.delta","delta":" 응답\\"]}"}'
+            '\n\n'
+            'data: [DONE]\n\n',
+            200,
+            headers: {'content-type': 'text/event-stream; charset=utf-8'},
+          );
+        });
+        final provider = ChatGptOAuthProvider(
+          credentialStore: credentials,
+          httpClient: client,
+          utcClock: _FixedClock(DateTime.utc(2030)),
+          config: ChatGptOAuthConfig(
+            responsesEndpoint: responsesEndpoint,
+            tokenEndpoint: tokenEndpoint,
+          ),
+        );
+
+        final result = await provider.generateReply(promptPayload);
+
+        expect(result.messages, ['SSE 응답']);
+      },
+    );
+
+    test(
+      'refreshes an expired token and persists the new access token',
+      () async {
+        final credentials = SecureCredentialStore(
+          InMemorySecureKeyValueStore(),
+        );
+        await credentials.saveChatGptCredentials(
+          ChatGptOAuthCredentials(
+            extAgentHostId: 'host',
+            clientId: 'client-id',
+            accessToken: 'expired-token',
+            refreshToken: 'refresh-token',
+            expiresAtUtc: DateTime.utc(2029),
+            model: 'gpt-refresh',
+          ),
+        );
+        var tokenCalls = 0;
+        final client = MockClient((request) async {
+          if (request.url == tokenEndpoint) {
+            tokenCalls++;
+            expect(request.bodyFields['grant_type'], 'refresh_token');
+            expect(request.bodyFields['refresh_token'], 'refresh-token');
+            return http.Response(
+              jsonEncode({
+                'access_token': 'new-access-token',
+                'refresh_token': 'new-refresh-token',
+                'expires_in': 3600,
+              }),
+              200,
+            );
+          }
+          expect(request.url, responsesEndpoint);
+          expect(request.headers['authorization'], 'Bearer new-access-token');
+          return http.Response(
+            'data: {"type":"response.output_text.delta","delta":"{\\"messages\\":[\\"갱신 완료\\"]}"}\n\n',
+            200,
+            headers: {'content-type': 'text/event-stream; charset=utf-8'},
+          );
+        });
+        final provider = ChatGptOAuthProvider(
+          credentialStore: credentials,
+          httpClient: client,
+          utcClock: _FixedClock(DateTime.utc(2030)),
+          config: ChatGptOAuthConfig(
+            responsesEndpoint: responsesEndpoint,
+            tokenEndpoint: tokenEndpoint,
+          ),
+        );
+
+        expect((await provider.generateReply(promptPayload)).messages, [
+          '갱신 완료',
+        ]);
+        expect(tokenCalls, 1);
+        final saved = (await credentials.loadSettings()).oauth;
+        expect(saved.accessToken, 'new-access-token');
+        expect(saved.refreshToken, 'new-refresh-token');
+      },
+    );
+  });
+
+  group('MemorySummarizer', () {
+    test('does not call the LLM below the teacher-turn threshold', () async {
+      final fixture = await _MemoryFixture.create();
+      addTearDown(fixture.dispose);
+      await fixture.addTeacherMessages(5);
+
+      expect(
+        await fixture.summarizer.summarizeIfDue(fixture.studentId),
+        isFalse,
+      );
+      expect(fixture.provider.summaryCalls, 0);
+      expect(
+        await fixture.repository.watchStudentMemory(fixture.studentId).first,
+        isNull,
+      );
+    });
+
+    test(
+      'summarizes 16 turns once, caps memory, and persists the cursor',
+      () async {
+        final fixture = await _MemoryFixture.create();
+        addTearDown(fixture.dispose);
+        final messages = await fixture.addTeacherMessages(16);
+        fixture.provider.summary = List.generate(
+          20,
+          (index) => '- 기억 ${index + 1}',
+        ).join('\n');
+
+        expect(
+          await fixture.summarizer.summarizeIfDue(fixture.studentId),
+          isTrue,
+        );
+        expect(fixture.provider.summaryCalls, 1);
+        final memory = await fixture.repository
+            .watchStudentMemory(fixture.studentId)
+            .first;
+        expect(memory, isNotNull);
+        expect(
+          memory!.memoryText
+              .split('\n')
+              .where((line) => line.trim().isNotEmpty),
+          hasLength(15),
+        );
+        expect(memory.lastSummarizedMessageId, messages.last.id);
+
+        expect(
+          await fixture.summarizer.summarizeIfDue(fixture.studentId),
+          isFalse,
+        );
+        expect(fixture.provider.summaryCalls, 1);
+      },
+    );
+
+    test(
+      'idle trigger summarizes once four unsummarized messages exist',
+      () async {
+        final fixture = await _MemoryFixture.create();
+        addTearDown(fixture.dispose);
+        await fixture.addMessages(4);
+
+        expect(
+          await fixture.summarizer.summarizeIfDue(
+            fixture.studentId,
+            isIdleTrigger: true,
+          ),
+          isTrue,
+        );
+        expect(fixture.provider.summaryCalls, 1);
+        expect(
+          await fixture.summarizer.summarizeIfDue(
+            fixture.studentId,
+            isIdleTrigger: true,
+          ),
+          isFalse,
+        );
+        expect(fixture.provider.summaryCalls, 1);
+      },
+    );
+  });
+}
+
+final class _FixedClock implements UtcClock {
+  const _FixedClock(this.value);
+
+  final DateTime value;
+
+  @override
+  DateTime now() => value;
+}
+
+final class _RecordingLlmProvider implements LlmProvider {
+  int summaryCalls = 0;
+  String summary = '- 기억할 내용';
+
+  @override
+  String get id => 'recording';
+
+  @override
+  String get displayName => 'Recording provider';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async =>
+      const LlmReplyResult(messages: ['unused']);
+
+  @override
+  Future<String> summarizeMemory(MemorySummaryRequest request) async {
+    summaryCalls++;
+    return summary;
+  }
+}
+
+final class _MemoryFixture {
+  _MemoryFixture({
+    required this.database,
+    required this.repository,
+    required this.provider,
+    required this.summarizer,
+    required this.studentId,
+  });
+
+  final AppDatabase database;
+  final DriftRepository repository;
+  final _RecordingLlmProvider provider;
+  final MemorySummarizer summarizer;
+  final String studentId;
+
+  static Future<_MemoryFixture> create() async {
+    final database = AppDatabase.inMemory();
+    final repository = DriftRepository(database);
+    const studentId = 'student-1';
+    await repository.upsertStudent(
+      const StudentDraft(id: studentId, name: '학생', systemPrompt: '학생 프롬프트'),
+    );
+    final provider = _RecordingLlmProvider();
+    final summarizer = MemorySummarizer(
+      repository: repository,
+      llmProviderReader: () => provider,
+      turnThreshold: 16,
+      minIdleMessages: 4,
+    );
+    return _MemoryFixture(
+      database: database,
+      repository: repository,
+      provider: provider,
+      summarizer: summarizer,
+      studentId: studentId,
+    );
+  }
+
+  Future<List<Message>> addTeacherMessages(int count) async {
+    final messages = <Message>[];
+    for (var index = 0; index < count; index++) {
+      messages.add(
+        await repository.appendMessage(
+          MessageDraft(
+            id: 'teacher-$index',
+            studentId: studentId,
+            sender: MessageSender.teacher,
+            content: '선생님 메시지 $index',
+            createdAt: DateTime.utc(2030, 1, 1, 0, index),
+          ),
+        ),
+      );
+    }
+    return messages;
+  }
+
+  Future<List<Message>> addMessages(int count) async {
+    final messages = <Message>[];
+    for (var index = 0; index < count; index++) {
+      messages.add(
+        await repository.appendMessage(
+          MessageDraft(
+            id: 'message-$index',
+            studentId: studentId,
+            sender: index.isEven
+                ? MessageSender.teacher
+                : MessageSender.student,
+            content: '대화 $index',
+            createdAt: DateTime.utc(2030, 1, 1, 0, index),
+          ),
+        ),
+      );
+    }
+    return messages;
+  }
+
+  Future<void> dispose() async {
+    summarizer.dispose();
+    await database.close();
+  }
+}
