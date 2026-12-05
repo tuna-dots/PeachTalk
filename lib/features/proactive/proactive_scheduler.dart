@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../core/constants/memory_constants.dart';
 import '../../core/utils/utc_clock.dart';
@@ -31,9 +32,13 @@ class ProactiveScheduler {
     UtcClock? utcClock,
     this.maxConsecutiveUnansweredStudentMessages = 2,
     this.minGlobalCooldown = const Duration(minutes: 45),
+    this.enableJitter = true,
+    Random? random,
     this.onNotification,
   }) : _includeFanonMemesReader = includeFanonMemesReader ?? (() => false),
-       _utcClock = utcClock ?? const SystemUtcClock();
+       _utcClock = utcClock ?? const SystemUtcClock(),
+       _random = random ?? Random(),
+       _currentGlobalCooldown = minGlobalCooldown;
 
   final DriftRepository _repository;
   final LlmProvider Function() _llmProviderReader;
@@ -43,8 +48,23 @@ class ProactiveScheduler {
   final UtcClock _utcClock;
   final int maxConsecutiveUnansweredStudentMessages;
   final Duration minGlobalCooldown;
+  final bool enableJitter;
+  final Random _random;
   final void Function(ProactiveNotificationEvent event)? onNotification;
   DateTime? _lastProactiveSentAtUtc;
+  Duration _currentGlobalCooldown;
+
+  double jitterMultiplierFor(String studentId, DateTime anchorUtc) {
+    if (!enableJitter) return 1.0;
+
+    final input = '$studentId:${anchorUtc.toUtc().millisecondsSinceEpoch}';
+    var hash = 0x811c9dc5;
+    for (final codeUnit in input.codeUnits) {
+      hash ^= codeUnit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return 0.55 + (hash / 0xffffffff) * 1.10;
+  }
 
   ProactiveDecision? evaluateStudent({
     required Student student,
@@ -82,15 +102,23 @@ class ProactiveScheduler {
     final level = settings.levelFor(student.id, student.name);
     if (level == StudentProactiveLevel.off) return null;
 
-    final effectiveInterval = Duration(
-      minutes: (level.baseInterval.inMinutes * settings.frequency.multiplier)
-          .round(),
+    Duration effectiveIntervalFor(DateTime anchor) => Duration(
+      minutes:
+          (level.baseInterval.inMinutes *
+                  settings.frequency.multiplier *
+                  jitterMultiplierFor(student.id, anchor))
+              .round(),
     );
-    final followUpMinutes = (effectiveInterval.inMinutes * 0.6).round().clamp(
-      30,
-      720,
-    );
-    final followUpInterval = Duration(minutes: followUpMinutes);
+    Duration followUpIntervalFor(DateTime anchor) {
+      final baseMinutes =
+          (level.baseInterval.inMinutes * settings.frequency.multiplier * 0.6)
+              .round()
+              .clamp(30, 720);
+      final jitteredMinutes =
+          (baseMinutes * jitterMultiplierFor(student.id, anchor)).round();
+      return Duration(minutes: jitteredMinutes.clamp(20, 720));
+    }
+
     Duration activeElapsed(DateTime from) => activeElapsedExcludingQuietHours(
       fromUtc: from.toUtc(),
       toUtc: currentUtc,
@@ -100,7 +128,8 @@ class ProactiveScheduler {
     );
 
     if (messages.isEmpty) {
-      if (activeElapsed(student.updatedAt) >= effectiveInterval) {
+      if (activeElapsed(student.updatedAt) >=
+          effectiveIntervalFor(student.updatedAt)) {
         return _decision(student, ProactiveTriggerKind.opener);
       }
       return null;
@@ -108,7 +137,8 @@ class ProactiveScheduler {
 
     final last = messages.last;
     if (last.sender == MessageSender.teacher.name) {
-      if (activeElapsed(last.createdAt) >= effectiveInterval) {
+      if (activeElapsed(last.createdAt) >=
+          effectiveIntervalFor(last.createdAt)) {
         return _decision(student, ProactiveTriggerKind.opener);
       }
       return null;
@@ -120,10 +150,12 @@ class ProactiveScheduler {
       return null;
     }
 
-    if (!last.isRead && activeElapsed(last.createdAt) >= followUpInterval) {
+    if (!last.isRead &&
+        activeElapsed(last.createdAt) >= followUpIntervalFor(last.createdAt)) {
       return _decision(student, ProactiveTriggerKind.unreadFollowUp);
     }
-    if (last.isRead && activeElapsed(last.updatedAt) >= followUpInterval) {
+    if (last.isRead &&
+        activeElapsed(last.updatedAt) >= followUpIntervalFor(last.updatedAt)) {
       return _decision(student, ProactiveTriggerKind.readNoReplyFollowUp);
     }
     return null;
@@ -135,12 +167,15 @@ class ProactiveScheduler {
     if (!settings.enabled) return null;
     final lastSentAt = _lastProactiveSentAtUtc;
     if (lastSentAt != null &&
-        _utcClock.now().toUtc().difference(lastSentAt) < minGlobalCooldown) {
+        _utcClock.now().toUtc().difference(lastSentAt) <
+            _currentGlobalCooldown) {
       return null;
     }
     final teacher = await _repository.getTeacherProfile();
     final summaries = await _repository.watchStudentSummaries().first;
-    for (final summary in summaries) {
+    final candidates = List<StudentSummary>.of(summaries);
+    if (enableJitter) candidates.shuffle(_random);
+    for (final summary in candidates) {
       final messages = await _repository.getRecentMessages(
         summary.student.id,
         limit: defaultRecentMessageLimit,
@@ -154,6 +189,14 @@ class ProactiveScheduler {
       if (decision != null) {
         final event = await _generateAndPersist(decision, messages);
         _lastProactiveSentAtUtc = _utcClock.now().toUtc();
+        _currentGlobalCooldown = enableJitter
+            ? Duration(
+                microseconds:
+                    (minGlobalCooldown.inMicroseconds *
+                            (0.55 + _random.nextDouble() * 1.10))
+                        .round(),
+              )
+            : minGlobalCooldown;
         return event;
       }
     }

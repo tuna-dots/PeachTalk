@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +37,7 @@ class ChatRoomScreen extends ConsumerStatefulWidget {
 
 class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   final TextEditingController _textController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   late final ChatController _chatController;
   int _lastMessageCount = 0;
@@ -80,6 +83,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       _chatController.closeRoom(widget.studentId);
     }
     _textController.dispose();
+    _inputFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -479,6 +483,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           choices: activeChoices,
           isTyping: isTyping,
           controller: _textController,
+          focusNode: _inputFocusNode,
           onSelectChoice: (choice) {
             if (widget.isTemporary) {
               ref
@@ -1145,6 +1150,7 @@ class _BottomInputDock extends StatelessWidget {
     required this.choices,
     required this.isTyping,
     required this.controller,
+    required this.focusNode,
     required this.onSelectChoice,
     required this.onSubmitText,
   });
@@ -1152,11 +1158,32 @@ class _BottomInputDock extends StatelessWidget {
   final List<String> choices;
   final bool isTyping;
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onSelectChoice;
   final VoidCallback onSubmitText;
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop =
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    focusNode.onKeyEvent = (_, event) {
+      if (!isDesktop) return KeyEventResult.ignored;
+      if (event is KeyDownEvent &&
+          (event.logicalKey == LogicalKeyboardKey.enter ||
+              event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+        if (HardwareKeyboard.instance.isShiftPressed ||
+            HardwareKeyboard.instance.isControlPressed ||
+            HardwareKeyboard.instance.isAltPressed) {
+          return KeyEventResult.ignored;
+        }
+        if (!isTyping) onSubmitText();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    };
+
     return Container(
       decoration: const BoxDecoration(
         color: PeachTalkColors.surfaceWhite,
@@ -1262,13 +1289,17 @@ class _BottomInputDock extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
                       controller: controller,
+                      focusNode: focusNode,
                       enabled: !isTyping,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => onSubmitText(),
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 1,
+                      maxLines: 5,
                       style: const TextStyle(fontSize: 14),
                       decoration: InputDecoration(
                         hintText: isTyping

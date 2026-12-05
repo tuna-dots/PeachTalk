@@ -25,6 +25,7 @@ void main() {
       llmProviderReader: () => llm,
       activeRoomStudentIdReader: () => null,
       isStudentTypingReader: (_) => false,
+      enableJitter: false,
       onNotification: notifications.add,
     );
   });
@@ -150,6 +151,33 @@ void main() {
       nowUtc: _now.add(const Duration(hours: 6)),
     );
     expect(result?.kind, ProactiveTriggerKind.opener);
+  });
+
+  test('jitter multiplier is bounded, stable, and varied', () {
+    final jitteredScheduler = ProactiveScheduler(
+      repository: repository,
+      llmProviderReader: () => llm,
+      activeRoomStudentIdReader: () => null,
+      isStudentTypingReader: (_) => false,
+      enableJitter: true,
+    );
+    final anchor = DateTime.utc(2026, 1, 1);
+    final stable = jitteredScheduler.jitterMultiplierFor('student-1', anchor);
+    final multipliers = <double>{
+      for (var index = 0; index < 20; index++)
+        jitteredScheduler.jitterMultiplierFor(
+          'student-$index',
+          anchor.add(Duration(days: index)),
+        ),
+    };
+
+    expect(stable, inInclusiveRange(0.55, 1.65));
+    expect(jitteredScheduler.jitterMultiplierFor('student-1', anchor), stable);
+    expect(
+      multipliers.every((value) => value >= 0.55 && value <= 1.65),
+      isTrue,
+    );
+    expect(multipliers.length, greaterThan(1));
   });
 
   test('detects unread follow-up after follow-up interval', () {
@@ -360,6 +388,7 @@ void main() {
       activeRoomStudentIdReader: () => null,
       isStudentTypingReader: (_) => false,
       utcClock: clock,
+      enableJitter: false,
       onNotification: notifications.add,
     );
     await repository.upsertStudent(
@@ -394,6 +423,7 @@ void main() {
         isStudentTypingReader: (_) => false,
         utcClock: clock,
         minGlobalCooldown: const Duration(hours: 1),
+        enableJitter: false,
         onNotification: notifications.add,
       );
       await repository.upsertStudentsBatch([
