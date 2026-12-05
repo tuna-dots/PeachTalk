@@ -157,7 +157,9 @@ final class SyncController extends Notifier<SyncUiState> {
             .value
             ?.osNotificationsEnabled ??
         true;
-    final activeStudentId = ref.read(activeChatStudentIdProvider);
+    final activeStudentId = ref.read(appInForegroundProvider)
+        ? ref.read(activeChatStudentIdProvider)
+        : null;
     for (final alert in alerts) {
       if (!ref.mounted || alert.studentId == activeStudentId) continue;
       final student = await ref
@@ -180,7 +182,7 @@ final class SyncController extends Notifier<SyncUiState> {
         await ref
             .read(localNotificationServiceProvider)
             .showProactiveNotification(
-              title: '${student.name} · 새 메시지',
+              title: student.name,
               body: alert.preview,
               studentId: alert.studentId,
             );

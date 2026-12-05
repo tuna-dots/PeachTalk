@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/local_notification_service.dart';
@@ -159,11 +160,24 @@ final latestProactiveBannerProvider =
       ProactiveNotificationEvent?
     >(LatestProactiveBannerNotifier.new);
 
+class AppInForegroundNotifier extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void setForeground(bool isForeground) => state = isForeground;
+}
+
+final appInForegroundProvider = NotifierProvider<AppInForegroundNotifier, bool>(
+  AppInForegroundNotifier.new,
+);
+
 final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
   return ProactiveScheduler(
     repository: ref.watch(driftRepositoryProvider),
     llmProviderReader: () => ref.read(llmProviderProvider),
-    activeRoomStudentIdReader: () => ref.read(activeChatStudentIdProvider),
+    activeRoomStudentIdReader: () => ref.read(appInForegroundProvider)
+        ? ref.read(activeChatStudentIdProvider)
+        : null,
     isStudentTypingReader: (studentId) =>
         ref.read(chatControllerProvider).isTyping(studentId),
     includeFanonMemesReader: () =>
@@ -187,7 +201,7 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
           ref
               .read(localNotificationServiceProvider)
               .showProactiveNotification(
-                title: '${event.studentName} · ${event.kind.label}',
+                title: event.studentName,
                 body: event.preview,
                 studentId: event.studentId,
               ),
@@ -221,7 +235,8 @@ final proactiveTickerProvider = Provider<Timer?>((ref) {
     cycleRunning = true;
     try {
       await ref.read(proactiveSchedulerProvider).runCycle(latest);
-    } catch (_) {
+    } catch (error) {
+      debugPrint('PeachTalk proactive error: $error');
     } finally {
       cycleRunning = false;
     }
@@ -252,5 +267,7 @@ Future<void> triggerProactiveCheckNow(WidgetRef ref) async {
     final latest = ref.read(proactiveSettingsControllerProvider).value;
     if (latest == null || !latest.enabled) return;
     await ref.read(proactiveSchedulerProvider).runCycle(latest);
-  } catch (_) {}
+  } catch (error) {
+    debugPrint('PeachTalk proactive error: $error');
+  }
 }

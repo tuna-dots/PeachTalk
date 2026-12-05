@@ -356,6 +356,11 @@ class ChatGptOAuthProvider implements LlmProvider {
             },
           ),
           if (userPrompt != null) {'role': 'user', 'content': userPrompt},
+          if (messages.isEmpty && userPrompt == null)
+            {
+              'role': 'user',
+              'content': '지금 상황에 맞는 자연스러운 첫 메시지를 JSON 형식으로 보내 주세요.',
+            },
         ],
         'store': false,
         'stream': true,

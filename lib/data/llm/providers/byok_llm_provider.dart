@@ -24,8 +24,8 @@ class ByokLlmProvider implements LlmProvider {
     required this.credentialStore,
     PromptAssembler? promptAssembler,
     http.Client? httpClient,
-  })  : _promptAssembler = promptAssembler ?? PromptAssembler(),
-        _httpClient = httpClient ?? http.Client();
+  }) : _promptAssembler = promptAssembler ?? PromptAssembler(),
+       _httpClient = httpClient ?? http.Client();
 
   final SecureCredentialStore credentialStore;
   final PromptAssembler _promptAssembler;
@@ -56,8 +56,7 @@ class ByokLlmProvider implements LlmProvider {
   @override
   Future<String> summarizeMemory(MemorySummaryRequest request) async {
     final text = await _complete(
-      systemInstruction:
-          _promptAssembler.buildMemorySummarySystemInstruction(),
+      systemInstruction: _promptAssembler.buildMemorySummarySystemInstruction(),
       userPrompt: _promptAssembler.buildMemorySummaryUserPrompt(request),
     );
     return normalizeMemoryText(text);
@@ -93,6 +92,8 @@ class ByokLlmProvider implements LlmProvider {
         },
       ),
       if (userPrompt != null) {'role': 'user', 'content': userPrompt},
+      if (messages.isEmpty && userPrompt == null)
+        {'role': 'user', 'content': '지금 상황에 맞는 자연스러운 첫 메시지를 JSON 형식으로 보내 주세요.'},
     ];
     final headers = <String, String>{
       HttpHeaders.contentTypeHeader: 'application/json',
@@ -146,10 +147,10 @@ class ByokLlmProvider implements LlmProvider {
   }
 
   String _roleFor(String sender) => switch (sender.trim().toLowerCase()) {
-        'teacher' => 'user',
-        'student' => 'assistant',
-        _ => 'user',
-      };
+    'teacher' => 'user',
+    'student' => 'assistant',
+    _ => 'user',
+  };
 
   String? _choiceContent(Object? decoded) {
     if (decoded is! Map) return null;

@@ -91,6 +91,9 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref
+        .read(appInForegroundProvider.notifier)
+        .setForeground(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) return;
     unawaited(
       ref
@@ -378,7 +381,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                   _activeTab != _StudentListTab.temporary)
                 _ProactiveBanner(
                   text:
-                      '[${proactiveBanner.kind.label}] ${proactiveBanner.studentName}: ${proactiveBanner.preview}',
+                      '${proactiveBanner.studentName}: ${proactiveBanner.preview}',
                   onDismiss: () =>
                       ref.read(latestProactiveBannerProvider.notifier).clear(),
                   onTap: () {

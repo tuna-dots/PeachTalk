@@ -21,9 +21,9 @@ enum ProactiveTargetScope {
 
 enum StudentProactiveLevel {
   off('안 함', Duration.zero),
-  low('가끔', Duration(hours: 12)),
-  normal('보통', Duration(hours: 5)),
-  high('자주', Duration(hours: 2));
+  low('가끔', Duration(hours: 8)),
+  normal('보통', Duration(hours: 3)),
+  high('자주', Duration(minutes: 90));
 
   const StudentProactiveLevel(this.label, this.baseInterval);
 

@@ -124,7 +124,7 @@ void main() {
           messages: [message],
           settings: _settingsWithQuietHours,
           teacherSharedNotes: notes,
-          nowUtc: DateTime(2026, 1, 2, 9, 30).toUtc(),
+          nowUtc: DateTime(2026, 1, 2, 8, 45).toUtc(),
         ),
         isNull,
       );
@@ -200,7 +200,7 @@ void main() {
     expect(result?.kind, ProactiveTriggerKind.readNoReplyFollowUp);
   });
 
-  test('disabled unanswered reactions block both follow-ups', () {
+  test('disabled unanswered reactions block follow-ups but allow opener', () {
     const settings = ProactiveSettings(
       quietHoursEnabled: false,
       unansweredReactionEnabled: false,
@@ -212,14 +212,27 @@ void main() {
           student: _student(),
           messages: [_message(sender: MessageSender.student, isRead: isRead)],
           settings: settings,
-          nowUtc: _now.add(const Duration(hours: 4)),
+          nowUtc: _now.add(const Duration(hours: 2)),
         ),
         isNull,
+      );
+      expect(
+        scheduler
+            .evaluateStudent(
+              student: _student(),
+              messages: [
+                _message(sender: MessageSender.student, isRead: isRead),
+              ],
+              settings: settings,
+              nowUtc: _now.add(const Duration(hours: 3)),
+            )
+            ?.kind,
+        ProactiveTriggerKind.opener,
       );
     }
   });
 
-  test('anti-spam stops after two bursts until teacher replies', () {
+  test('two bursts wait on the same day and open fresh on the next day', () {
     final twoBursts = [
       _message(sender: MessageSender.student, at: _now),
       _message(
@@ -233,6 +246,35 @@ void main() {
         messages: twoBursts,
         settings: _settings,
         nowUtc: _now.add(const Duration(hours: 4)),
+      ),
+      isNull,
+    );
+
+    expect(
+      scheduler
+          .evaluateStudent(
+            student: _student(),
+            messages: twoBursts,
+            settings: _settings,
+            nowUtc: _now.add(const Duration(days: 1, hours: 4)),
+          )
+          ?.kind,
+      ProactiveTriggerKind.opener,
+    );
+
+    final threeBursts = [
+      ...twoBursts,
+      _message(
+        sender: MessageSender.student,
+        at: _now.add(const Duration(days: 1, hours: 4)),
+      ),
+    ];
+    expect(
+      scheduler.evaluateStudent(
+        student: _student(),
+        messages: threeBursts,
+        settings: _settings,
+        nowUtc: _now.add(const Duration(days: 4)),
       ),
       isNull,
     );
@@ -287,6 +329,61 @@ void main() {
     expect(notifications, [event]);
     expect(llm.generateCalls, 1);
   });
+
+  test(
+    'proactive payload appends a teacher trigger without persisting it',
+    () async {
+      for (final historyEndsWithStudent in [false, true]) {
+        await repository.upsertStudent(
+          StudentDraft(
+            id: historyEndsWithStudent ? 'with-history' : 'empty-history',
+            name: '테스트 학생',
+            systemPrompt: '테스트 프롬프트',
+          ),
+        );
+        final studentId = historyEndsWithStudent
+            ? 'with-history'
+            : 'empty-history';
+        if (historyEndsWithStudent) {
+          await repository.appendMessage(
+            MessageDraft(
+              studentId: studentId,
+              sender: MessageSender.student,
+              content: '기존 학생 메시지',
+            ),
+          );
+        }
+
+        await scheduler.sendManualProactive(
+          studentId: studentId,
+          kind: ProactiveTriggerKind.opener,
+        );
+
+        final payload = llm.payloads.last;
+        expect(payload.recentMessages.last.sender, MessageSender.teacher.name);
+        expect(payload.recentMessages.last.content, startsWith('[자동 발신 지시]'));
+        if (historyEndsWithStudent) {
+          expect(
+            payload.recentMessages.first.sender,
+            MessageSender.student.name,
+          );
+          expect(payload.recentMessages.first.content, '기존 학생 메시지');
+        } else {
+          expect(payload.recentMessages, hasLength(1));
+        }
+
+        final persisted = await repository.getRecentMessages(studentId);
+        expect(
+          persisted.map((message) => message.content),
+          historyEndsWithStudent ? ['기존 학생 메시지', '먼저 연락했어요'] : ['먼저 연락했어요'],
+        );
+        expect(
+          persisted.any((message) => message.content.startsWith('[자동 발신 지시]')),
+          isFalse,
+        );
+      }
+    },
+  );
 
   test('unanswered follow-up shifts a calm student mood to hurt', () async {
     await repository.upsertStudent(
@@ -499,6 +596,7 @@ Message _message({
 
 final class _FakeLlmProvider implements LlmProvider {
   int generateCalls = 0;
+  final List<LlmPromptPayload> payloads = [];
 
   @override
   String get id => 'fake';
@@ -512,6 +610,7 @@ final class _FakeLlmProvider implements LlmProvider {
   @override
   Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async {
     generateCalls++;
+    payloads.add(payload);
     return const LlmReplyResult(messages: ['먼저 연락했어요']);
   }
 

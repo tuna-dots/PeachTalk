@@ -30,8 +30,8 @@ class ProactiveScheduler {
     required this._isStudentTypingReader,
     bool Function()? includeFanonMemesReader,
     UtcClock? utcClock,
-    this.maxConsecutiveUnansweredStudentMessages = 2,
-    this.minGlobalCooldown = const Duration(minutes: 45),
+    this.maxConsecutiveUnansweredStudentMessages = 3,
+    this.minGlobalCooldown = const Duration(minutes: 25),
     this.enableJitter = true,
     Random? random,
     this.onNotification,
@@ -111,12 +111,12 @@ class ProactiveScheduler {
     );
     Duration followUpIntervalFor(DateTime anchor) {
       final baseMinutes =
-          (level.baseInterval.inMinutes * settings.frequency.multiplier * 0.6)
+          (level.baseInterval.inMinutes * settings.frequency.multiplier * 0.45)
               .round()
-              .clamp(30, 720);
+              .clamp(20, 480);
       final jitteredMinutes =
           (baseMinutes * jitterMultiplierFor(student.id, anchor)).round();
-      return Duration(minutes: jitteredMinutes.clamp(20, 720));
+      return Duration(minutes: jitteredMinutes.clamp(15, 480));
     }
 
     Duration activeElapsed(DateTime from) => activeElapsedExcludingQuietHours(
@@ -143,20 +143,44 @@ class ProactiveScheduler {
       }
       return null;
     }
-    if (last.sender != MessageSender.student.name ||
-        !settings.unansweredReactionEnabled ||
-        _trailingStudentBurstCount(messages) >=
-            maxConsecutiveUnansweredStudentMessages) {
+    if (last.sender != MessageSender.student.name) {
       return null;
     }
 
-    if (!last.isRead &&
-        activeElapsed(last.createdAt) >= followUpIntervalFor(last.createdAt)) {
-      return _decision(student, ProactiveTriggerKind.unreadFollowUp);
+    final bursts = _trailingStudentBurstCount(messages);
+    if (bursts >= maxConsecutiveUnansweredStudentMessages) return null;
+
+    if (settings.unansweredReactionEnabled && bursts == 1) {
+      if (!last.isRead &&
+          activeElapsed(last.createdAt) >=
+              followUpIntervalFor(last.createdAt)) {
+        return _decision(student, ProactiveTriggerKind.unreadFollowUp);
+      }
+      if (last.isRead &&
+          activeElapsed(last.updatedAt) >=
+              followUpIntervalFor(last.updatedAt)) {
+        return _decision(student, ProactiveTriggerKind.readNoReplyFollowUp);
+      }
+      return null;
     }
-    if (last.isRead &&
-        activeElapsed(last.updatedAt) >= followUpIntervalFor(last.updatedAt)) {
-      return _decision(student, ProactiveTriggerKind.readNoReplyFollowUp);
+
+    final elapsed = activeElapsed(last.createdAt);
+    final effectiveInterval = effectiveIntervalFor(last.createdAt);
+    if (bursts == 1 &&
+        !settings.unansweredReactionEnabled &&
+        elapsed >= effectiveInterval) {
+      return _decision(student, ProactiveTriggerKind.opener);
+    }
+    if (bursts == 2 && elapsed >= effectiveInterval) {
+      final lastLocal = last.createdAt.toLocal();
+      final currentLocal = currentUtc.toLocal();
+      final isDifferentLocalDay =
+          lastLocal.year != currentLocal.year ||
+          lastLocal.month != currentLocal.month ||
+          lastLocal.day != currentLocal.day;
+      if (isDifferentLocalDay || elapsed >= effectiveInterval * 2) {
+        return _decision(student, ProactiveTriggerKind.opener);
+      }
     }
     return null;
   }
@@ -274,14 +298,19 @@ class ProactiveScheduler {
               ? null
               : recentMessages.last.createdAt.toLocal(),
         ),
-        recentMessages: recentMessages
-            .map(
-              (message) => LlmPromptMessage(
-                sender: message.sender,
-                content: message.content,
-              ),
-            )
-            .toList(growable: false),
+        recentMessages: [
+          ...recentMessages.map(
+            (message) => LlmPromptMessage(
+              sender: message.sender,
+              content: message.content,
+            ),
+          ),
+          LlmPromptMessage(
+            sender: MessageSender.teacher.name,
+            content:
+                '[자동 발신 지시] ${decision.promptHint} 위 지침에 맞춰 지금 학생이 먼저 보내는 메신저 말풍선만 JSON 형식으로 출력해.',
+          ),
+        ],
       ),
     );
 
