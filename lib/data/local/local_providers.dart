@@ -16,7 +16,9 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final crossWindowDbRefreshProvider = Provider<Timer?>((ref) {
-  if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
+  final supportsSeparateProcesses = Platform.isWindows || Platform.isMacOS;
+  if (!supportsSeparateProcesses ||
+      Platform.environment.containsKey('FLUTTER_TEST')) {
     return null;
   }
 

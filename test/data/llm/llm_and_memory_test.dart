@@ -9,6 +9,7 @@ import 'package:peachtalk/data/llm/memory_summarizer.dart';
 import 'package:peachtalk/data/llm/prompt_assembler.dart';
 import 'package:peachtalk/data/llm/providers/byok_llm_provider.dart';
 import 'package:peachtalk/data/llm/providers/chatgpt_oauth_provider.dart';
+import 'package:peachtalk/data/llm/providers/local_cli_llm_provider.dart';
 import 'package:peachtalk/data/llm/reply_parser.dart';
 import 'package:peachtalk/data/llm/secure_credential_store.dart';
 import 'package:peachtalk/data/local/app_database.dart';
@@ -166,6 +167,11 @@ void main() {
   });
 
   group('SecureCredentialStore', () {
+    test('Grok preset exposes xAI defaults', () {
+      expect(ByokPreset.grok.defaultBaseUrl, 'https://api.x.ai/v1');
+      expect(ByokPreset.grok.defaultModel, 'grok-4.7');
+    });
+
     test('round-trips the include-fanon-memes setting', () async {
       final store = SecureCredentialStore(InMemorySecureKeyValueStore());
 
@@ -212,6 +218,43 @@ void main() {
   });
 
   group('ByokLlmProvider', () {
+    test('Grok uses the OpenAI-compatible chat completions API', () async {
+      final credentials = SecureCredentialStore(InMemorySecureKeyValueStore());
+      await credentials.saveByokConfig(
+        const ByokConfig(
+          preset: ByokPreset.grok,
+          baseUrl: 'https://api.x.ai/v1',
+          model: 'grok-4.7',
+          apiKey: 'xai-test-key',
+        ),
+      );
+      final client = MockClient((request) async {
+        expect(request.url.toString(), 'https://api.x.ai/v1/chat/completions');
+        expect(request.headers['authorization'], 'Bearer xai-test-key');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['model'], 'grok-4.7');
+        expect(body['messages'], isA<List<dynamic>>());
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{"messages":["Grok 응답"]}'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final result = await ByokLlmProvider(
+        credentialStore: credentials,
+        httpClient: client,
+      ).generateReply(promptPayload);
+
+      expect(result.messages, ['Grok 응답']);
+    });
+
     test('Claude uses Messages API and normalizes message roles', () async {
       final credentials = SecureCredentialStore(InMemorySecureKeyValueStore());
       await credentials.saveByokConfig(
@@ -390,6 +433,144 @@ void main() {
         ]);
       },
     );
+  });
+
+  group('LocalCliLlmProvider', () {
+    Future<SecureCredentialStore> configured(LocalCliConfig config) async {
+      final store = SecureCredentialStore(InMemorySecureKeyValueStore());
+      await store.saveLocalCliConfig(config);
+      return store;
+    }
+
+    test(
+      'applies claude, codex, and gemini preset arguments and models',
+      () async {
+        final cases = <(LocalCliConfig, List<String>)>[
+          (
+            const LocalCliConfig(
+              preset: LocalCliPreset.claude,
+              executable: 'claude',
+              arguments: '-p --output-format text',
+              model: 'claude-test',
+            ),
+            ['-p', '--output-format', 'text', '--model', 'claude-test'],
+          ),
+          (
+            const LocalCliConfig(
+              preset: LocalCliPreset.codex,
+              executable: 'codex',
+              arguments: 'exec -',
+              model: 'codex-test',
+            ),
+            ['exec', '-', '-m', 'codex-test'],
+          ),
+          (
+            const LocalCliConfig(
+              preset: LocalCliPreset.gemini,
+              executable: 'gemini',
+              arguments: '-p "JSON only"',
+              model: 'gemini-test',
+            ),
+            ['-p', 'JSON only', '-m', 'gemini-test'],
+          ),
+        ];
+
+        for (final testCase in cases) {
+          late String executable;
+          late List<String> arguments;
+          late String stdinText;
+          final provider = LocalCliLlmProvider(
+            credentialStore: await configured(testCase.$1),
+            processRunner: (command, args, input, timeout) async {
+              executable = command;
+              arguments = args;
+              stdinText = input;
+              expect(timeout, const Duration(seconds: 90));
+              return const CliProcessResult(
+                exitCode: 0,
+                stdout: '{"messages":["CLI 응답"],"choices":["답장"]}',
+                stderr: '',
+              );
+            },
+          );
+
+          final result = await provider.generateReply(promptPayload);
+          expect(executable, testCase.$1.executable);
+          expect(arguments, testCase.$2);
+          expect(stdinText, contains('[시스템 지침]'));
+          expect(stdinText, contains('선생님: 안녕?'));
+          expect(result.messages, ['CLI 응답']);
+          expect(result.choices, ['답장']);
+        }
+      },
+    );
+
+    test(
+      'replaces a custom prompt placeholder instead of using stdin',
+      () async {
+        late List<String> arguments;
+        late String stdinText;
+        final provider = LocalCliLlmProvider(
+          credentialStore: await configured(
+            const LocalCliConfig(
+              preset: LocalCliPreset.custom,
+              executable: 'my-cli',
+              arguments: 'run --prompt "{prompt}"',
+            ),
+          ),
+          processRunner: (_, args, input, _) async {
+            arguments = args;
+            stdinText = input;
+            return const CliProcessResult(
+              exitCode: 0,
+              stdout: '{"messages":["custom"]}',
+              stderr: '',
+            );
+          },
+        );
+
+        await provider.generateReply(promptPayload);
+        expect(arguments, hasLength(3));
+        expect(arguments[0], 'run');
+        expect(arguments[1], '--prompt');
+        expect(arguments[2], contains('[최종 지시]'));
+        expect(stdinText, isEmpty);
+      },
+    );
+
+    test('reports a non-zero process exit with stderr detail', () async {
+      final provider = LocalCliLlmProvider(
+        credentialStore: await configured(
+          const LocalCliConfig(
+            preset: LocalCliPreset.codex,
+            executable: 'codex',
+            arguments: 'exec -',
+          ),
+        ),
+        processRunner: (_, _, _, _) async => const CliProcessResult(
+          exitCode: 7,
+          stdout: '',
+          stderr: 'authentication required',
+        ),
+      );
+
+      await expectLater(
+        provider.generateReply(promptPayload),
+        throwsA(
+          isA<LlmException>()
+              .having(
+                (error) => error.toString(),
+                'message',
+                contains('종료 코드 7'),
+              )
+              .having(
+                (error) => error.toString(),
+                'stderr',
+                contains('authentication required'),
+              ),
+        ),
+      );
+    });
   });
 
   group('ChatGptOAuthProvider', () {

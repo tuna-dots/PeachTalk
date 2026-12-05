@@ -2,29 +2,57 @@ import 'dart:io';
 
 abstract final class DesktopWindowService {
   static bool get supportsSeparateChatWindows =>
-      Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST');
+      (Platform.isWindows || Platform.isMacOS) &&
+      !Platform.environment.containsKey('FLUTTER_TEST');
 
   static Future<void> openChatWindow({
     required String studentId,
     required String studentName,
   }) async {
-    await Process.start(Platform.resolvedExecutable, [
+    await _openWindow([
       '--chat',
       studentId,
       '--title',
       studentName,
-    ], mode: ProcessStartMode.detached);
+    ]);
   }
 
   static Future<void> openTempChatWindow({
     required String studentId,
     required String studentName,
   }) async {
-    await Process.start(Platform.resolvedExecutable, [
+    await _openWindow([
       '--temp-student',
       studentId,
       '--title',
       '$studentName (임시)',
-    ], mode: ProcessStartMode.detached);
+    ]);
+  }
+
+  static Future<void> _openWindow(List<String> arguments) async {
+    if (Platform.isMacOS) {
+      final appBundlePath = _macOSAppBundlePath(Platform.resolvedExecutable);
+      if (appBundlePath != null) {
+        await Process.start(
+          '/usr/bin/open',
+          ['-n', appBundlePath, '--args', ...arguments],
+          mode: ProcessStartMode.detached,
+        );
+        return;
+      }
+    }
+
+    await Process.start(
+      Platform.resolvedExecutable,
+      arguments,
+      mode: ProcessStartMode.detached,
+    );
+  }
+
+  static String? _macOSAppBundlePath(String executablePath) {
+    const marker = '.app/Contents/MacOS/';
+    final markerIndex = executablePath.indexOf(marker);
+    if (markerIndex < 0) return null;
+    return executablePath.substring(0, markerIndex + '.app'.length);
   }
 }

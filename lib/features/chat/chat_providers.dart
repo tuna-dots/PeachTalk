@@ -21,6 +21,7 @@ LlmProvider _resolveProviderForMode(Ref ref, LlmProviderMode mode) {
   return switch (mode) {
     LlmProviderMode.chatgptOAuth => ref.read(chatGptOAuthProvider),
     LlmProviderMode.byok => ref.read(byokLlmProvider),
+    LlmProviderMode.localCli => ref.read(localCliLlmProvider),
     LlmProviderMode.mock => const MockLlmProvider(),
   };
 }

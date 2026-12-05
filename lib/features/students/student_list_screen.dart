@@ -242,9 +242,9 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final separateWindows =
+          final separateDesktopWindows =
               DesktopWindowService.supportsSeparateChatWindows;
-          final isWide = !separateWindows && constraints.maxWidth >= 760;
+          final isWide = !separateDesktopWindows && constraints.maxWidth >= 760;
           final effectiveSelectedId =
               allSummaries.any((item) => item.student.id == _selectedStudentId)
               ? _selectedStudentId
@@ -391,7 +391,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                       ref.read(latestProactiveBannerProvider.notifier).clear(),
                   onTap: () {
                     ref.read(latestProactiveBannerProvider.notifier).clear();
-                    if (separateWindows) {
+                    if (separateDesktopWindows) {
                       unawaited(
                         DesktopWindowService.openChatWindow(
                           studentId: proactiveBanner.studentId,
@@ -534,7 +534,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                             );
                           },
                           onTapRow: () {
-                            if (separateWindows) {
+                            if (separateDesktopWindows) {
                               unawaited(
                                 DesktopWindowService.openChatWindow(
                                   studentId: summary.student.id,

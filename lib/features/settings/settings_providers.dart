@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/llm/memory_summarizer.dart';
 import '../../data/llm/providers/byok_llm_provider.dart';
 import '../../data/llm/providers/chatgpt_oauth_provider.dart';
+import '../../data/llm/providers/local_cli_llm_provider.dart';
 import '../../data/llm/secure_credential_store.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/sync/sync_providers.dart';
@@ -62,6 +63,12 @@ final chatGptOAuthProvider = Provider<ChatGptOAuthProvider>(
 
 final byokLlmProvider = Provider<ByokLlmProvider>(
   (ref) => ByokLlmProvider(
+    credentialStore: ref.watch(secureCredentialStoreProvider),
+  ),
+);
+
+final localCliLlmProvider = Provider<LocalCliLlmProvider>(
+  (ref) => LocalCliLlmProvider(
     credentialStore: ref.watch(secureCredentialStoreProvider),
   ),
 );
@@ -155,6 +162,19 @@ class AiSettingsController extends AsyncNotifier<AiSettingsSnapshot> {
 
   Future<List<String>> fetchByokModels(ByokConfig config) {
     return ref.read(byokLlmProvider).fetchAvailableModels(config);
+  }
+
+  Future<void> saveLocalCliConfig(
+    LocalCliConfig config, {
+    bool activate = true,
+  }) async {
+    await _credentialStore.saveLocalCliConfig(config);
+    if (activate) await _credentialStore.saveMode(LlmProviderMode.localCli);
+    await _refresh();
+  }
+
+  Future<String> testLocalCliConnection() {
+    return ref.read(localCliLlmProvider).testConnection();
   }
 }
 

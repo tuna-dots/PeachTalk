@@ -45,7 +45,7 @@ class LocalNotificationService {
       }
     }
 
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isMacOS) {
       return true;
     }
 
@@ -103,6 +103,25 @@ New-ItemProperty -Path \$appIdPath -Name 'DisplayName' -Value 'PeachTalk' -Prope
           encodePowerShellUtf16LeBase64(script),
         ]);
       } catch (_) {
+        return;
+      }
+      return;
+    }
+
+    if (Platform.isMacOS) {
+      const script =
+          'on run argv\n'
+          'display notification (item 2 of argv) with title (item 1 of argv)\n'
+          'end run';
+      try {
+        await Process.start(
+          '/usr/bin/osascript',
+          ['-e', script, '--', title, body],
+          mode: ProcessStartMode.detached,
+        );
+      } on ProcessException {
+        return;
+      } on FileSystemException {
         return;
       }
     }

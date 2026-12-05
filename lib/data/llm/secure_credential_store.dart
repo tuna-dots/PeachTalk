@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/utils/id_generator.dart';
@@ -16,6 +18,7 @@ final class FlutterSecureKeyValueStore implements SecureKeyValueStore {
           storage ??
           const FlutterSecureStorage(
             aOptions: AndroidOptions(resetOnError: true),
+            mOptions: MacOsOptions(usesDataProtectionKeychain: false),
           );
 
   final FlutterSecureStorage _storage;
@@ -51,12 +54,13 @@ final class InMemorySecureKeyValueStore implements SecureKeyValueStore {
   }
 }
 
-enum LlmProviderMode { mock, chatgptOAuth, byok }
+enum LlmProviderMode { mock, chatgptOAuth, byok, localCli }
 
 enum ByokPreset {
   openai,
   claude,
   gemini,
+  grok,
   openrouter,
   ollama,
   custom;
@@ -65,6 +69,7 @@ enum ByokPreset {
     openai => 'https://api.openai.com/v1',
     claude => 'https://api.anthropic.com/v1',
     gemini => 'https://generativelanguage.googleapis.com/v1beta/openai',
+    grok => 'https://api.x.ai/v1',
     openrouter => 'https://openrouter.ai/api/v1',
     ollama => 'http://localhost:11434/v1',
     custom => '',
@@ -74,6 +79,7 @@ enum ByokPreset {
     openai => 'gpt-4.1-mini',
     claude => 'claude-sonnet-5-5',
     gemini => 'gemini-2.5-flash',
+    grok => 'grok-4.7',
     openrouter => 'openai/gpt-4.1-mini',
     ollama => 'llama3.2',
     custom => '',
@@ -83,12 +89,64 @@ enum ByokPreset {
     openai => 'OpenAI',
     claude => 'Claude',
     gemini => 'Gemini',
+    grok => 'Grok (xAI)',
     openrouter => 'OpenRouter',
     ollama => 'Ollama',
     custom => 'Custom',
   };
 
   bool get requiresApiKey => this != ollama;
+}
+
+enum LocalCliPreset {
+  claude,
+  codex,
+  gemini,
+  custom;
+
+  String get displayName => switch (this) {
+    claude => 'Claude Code CLI',
+    codex => 'Codex CLI',
+    gemini => 'Gemini CLI',
+    custom => 'Custom CLI',
+  };
+
+  String get defaultExecutable => switch (this) {
+    claude => 'claude',
+    codex => 'codex',
+    gemini => 'gemini',
+    custom => '',
+  };
+
+  String get defaultArgs => switch (this) {
+    claude => '-p --output-format text',
+    codex => 'exec --skip-git-repo-check --sandbox read-only -',
+    gemini => '-p "위 지침과 대화에 맞춰 반드시 JSON 객체만 출력해."',
+    custom => '',
+  };
+}
+
+final class LocalCliConfig {
+  const LocalCliConfig({
+    this.preset = LocalCliPreset.claude,
+    this.executable = 'claude',
+    this.arguments = '-p --output-format text',
+    this.model = '',
+  });
+
+  final LocalCliPreset preset;
+  final String executable;
+  final String arguments;
+  final String model;
+
+  bool get isConfigured => executable.trim().isNotEmpty;
+
+  Map<String, String> toJson() => {
+    'preset': preset.name,
+    'executable': executable,
+    'arguments': arguments,
+    'model': model,
+  };
 }
 
 final class ChatGptOAuthCredentials {
@@ -138,6 +196,7 @@ final class AiSettingsSnapshot {
     required this.mode,
     required this.oauth,
     required this.byok,
+    this.localCli = const LocalCliConfig(),
     this.showQuickReplyChoices = true,
     this.includeFanonMemes = false,
   });
@@ -145,6 +204,7 @@ final class AiSettingsSnapshot {
   final LlmProviderMode mode;
   final ChatGptOAuthCredentials oauth;
   final ByokConfig byok;
+  final LocalCliConfig localCli;
   final bool showQuickReplyChoices;
   final bool includeFanonMemes;
 }
@@ -164,6 +224,7 @@ final class SecureCredentialStore {
   static const _byokBaseUrlKey = 'peachtalk_byok_base_url';
   static const _byokModelKey = 'peachtalk_byok_model';
   static const _byokApiKey = 'peachtalk_byok_api_key';
+  static const _localCliConfigKey = 'peachtalk_local_cli_config_v1';
   static const _showQuickReplyChoicesKey = 'peachtalk_show_quick_reply_choices';
   static const _includeFanonMemesKey = 'peachtalk_include_fanon_memes';
 
@@ -202,6 +263,9 @@ final class SecureCredentialStore {
       _showQuickReplyChoicesKey,
     );
     final includeFanonMemesText = await _store.read(_includeFanonMemesKey);
+    final localCli = _decodeLocalCliConfig(
+      await _store.read(_localCliConfigKey),
+    );
 
     return AiSettingsSnapshot(
       mode: mode,
@@ -221,6 +285,7 @@ final class SecureCredentialStore {
         model: await _store.read(_byokModelKey) ?? preset.defaultModel,
         apiKey: await _store.read(_byokApiKey) ?? '',
       ),
+      localCli: localCli,
       showQuickReplyChoices: showQuickReplyChoicesText != 'false',
       includeFanonMemes: includeFanonMemesText == 'true',
     );
@@ -268,6 +333,33 @@ final class SecureCredentialStore {
     await _store.write(_byokBaseUrlKey, config.baseUrl);
     await _store.write(_byokModelKey, config.model);
     await _store.write(_byokApiKey, config.apiKey);
+  }
+
+  Future<void> saveLocalCliConfig(LocalCliConfig config) =>
+      _store.write(_localCliConfigKey, jsonEncode(config.toJson()));
+
+  LocalCliConfig _decodeLocalCliConfig(String? encoded) {
+    if (encoded == null || encoded.trim().isEmpty) {
+      return const LocalCliConfig();
+    }
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map) return const LocalCliConfig();
+      final preset = _enumByName(
+        LocalCliPreset.values,
+        decoded['preset']?.toString(),
+        LocalCliPreset.claude,
+      );
+      return LocalCliConfig(
+        preset: preset,
+        executable:
+            decoded['executable']?.toString() ?? preset.defaultExecutable,
+        arguments: decoded['arguments']?.toString() ?? preset.defaultArgs,
+        model: decoded['model']?.toString() ?? '',
+      );
+    } catch (_) {
+      return const LocalCliConfig();
+    }
   }
 
   T _enumByName<T extends Enum>(List<T> values, String? name, T fallback) {

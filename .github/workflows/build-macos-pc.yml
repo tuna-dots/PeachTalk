@@ -1,0 +1,57 @@
+name: Build macOS PC
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build PeachTalk for macOS
+        run: flutter build macos --release --dart-define=SYNC_BACKEND=none
+
+      - name: Audit release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="build/macos/Build/Products/Release/PeachTalk.app"
+          test -d "$app_path"
+          for forbidden in hcnrqtiqwtzgoccihcxt sb_publishable_ peachtalk-cf436; do
+            if LC_ALL=C grep -R -a -l -- "$forbidden" "$app_path" >/dev/null; then
+              echo "::error::Forbidden string found in release bundle: $forbidden"
+              exit 1
+            fi
+          done
+
+      - name: Ad-hoc sign release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="build/macos/Build/Products/Release/PeachTalk.app"
+          codesign --force --deep --sign - "$app_path"
+          codesign --verify --deep --strict "$app_path"
+
+      - name: Package release bundle
+        shell: bash
+        working-directory: build/macos/Build/Products/Release
+        run: ditto -c -k --sequesterRsrc --keepParent PeachTalk.app PeachTalk-PC-macOS.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeachTalk-PC-macOS
+          path: build/macos/Build/Products/Release/PeachTalk-PC-macOS.zip
+          if-no-files-found: error

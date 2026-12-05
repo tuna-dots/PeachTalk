@@ -158,6 +158,7 @@ Future<void> runAndroidBackgroundProactiveCheck() async {
           LlmProviderMode.byok => ByokLlmProvider(
             credentialStore: credentialStore,
           ),
+          LlmProviderMode.localCli => null,
           LlmProviderMode.mock => null,
         };
         final provider = llmProvider;

@@ -25,6 +25,9 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
   final _baseUrlController = TextEditingController();
   final _byokModelController = TextEditingController();
   final _apiKeyController = TextEditingController();
+  final _localCliExecutableController = TextEditingController();
+  final _localCliArgumentsController = TextEditingController();
+  final _localCliModelController = TextEditingController();
   final _syncEmailController = TextEditingController();
   final _syncPasswordController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -53,6 +56,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
   bool _testingByok = false;
   bool _fetchingByokModels = false;
   ByokPreset _preset = ByokPreset.openai;
+  LocalCliPreset _localCliPreset = LocalCliPreset.claude;
+  bool _savingLocalCli = false;
+  bool _testingLocalCli = false;
+  String? _localCliStatus;
+  bool _localCliConnectionSucceeded = false;
   String? _connectionStatus;
   bool _connectionSucceeded = false;
   String? _proactiveTestStudentId;
@@ -106,6 +114,9 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     _baseUrlController.dispose();
     _byokModelController.dispose();
     _apiKeyController.dispose();
+    _localCliExecutableController.dispose();
+    _localCliArgumentsController.dispose();
+    _localCliModelController.dispose();
     _syncEmailController.dispose();
     _syncPasswordController.dispose();
     _scrollController.dispose();
@@ -119,6 +130,10 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     _baseUrlController.text = snapshot.byok.baseUrl;
     _byokModelController.text = snapshot.byok.model;
     _apiKeyController.text = snapshot.byok.apiKey;
+    _localCliPreset = snapshot.localCli.preset;
+    _localCliExecutableController.text = snapshot.localCli.executable;
+    _localCliArgumentsController.text = snapshot.localCli.arguments;
+    _localCliModelController.text = snapshot.localCli.model;
   }
 
   void _showMessage(String message) {
@@ -301,6 +316,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       'gemini-2.5-pro',
       'gemini-2.0-flash',
     ],
+    ByokPreset.grok => const ['grok-4.7'],
     ByokPreset.openrouter => const [
       'openai/gpt-6.2-sol',
       'openai/gpt-5.4',
@@ -429,6 +445,77 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       _showMessage(message);
     } finally {
       if (mounted) setState(() => _testingByok = false);
+    }
+  }
+
+  LocalCliConfig _currentLocalCliConfig() => LocalCliConfig(
+    preset: _localCliPreset,
+    executable: _localCliExecutableController.text.trim(),
+    arguments: _localCliArgumentsController.text.trim(),
+    model: _localCliModelController.text.trim(),
+  );
+
+  bool _validateLocalCli(LocalCliConfig config) {
+    if (config.executable.isNotEmpty) return true;
+    _showMessage('실행 명령을 입력해 주세요.');
+    return false;
+  }
+
+  void _selectLocalCliPreset(LocalCliPreset preset) {
+    setState(() {
+      _localCliPreset = preset;
+      _localCliStatus = null;
+      _localCliExecutableController.text = preset.defaultExecutable;
+      _localCliArgumentsController.text = preset.defaultArgs;
+      _localCliModelController.clear();
+    });
+  }
+
+  Future<void> _saveLocalCli() async {
+    final config = _currentLocalCliConfig();
+    if (!_validateLocalCli(config)) return;
+    setState(() => _savingLocalCli = true);
+    try {
+      await ref
+          .read(aiSettingsControllerProvider.notifier)
+          .saveLocalCliConfig(config, activate: true);
+      _showMessage('로컬 CLI 설정을 저장하고 현재 AI로 설정했습니다.');
+    } catch (error) {
+      _showMessage(_errorMessage(error, '로컬 CLI 설정을 저장하지 못했습니다.'));
+    } finally {
+      if (mounted) setState(() => _savingLocalCli = false);
+    }
+  }
+
+  Future<void> _testLocalCli() async {
+    final config = _currentLocalCliConfig();
+    if (!_validateLocalCli(config)) return;
+    setState(() {
+      _testingLocalCli = true;
+      _localCliStatus = 'CLI 연결을 확인하고 있습니다.';
+      _localCliConnectionSucceeded = false;
+    });
+    try {
+      final notifier = ref.read(aiSettingsControllerProvider.notifier);
+      await notifier.saveLocalCliConfig(config, activate: false);
+      final result = await notifier.testLocalCliConnection();
+      if (!mounted) return;
+      setState(() {
+        _localCliStatus = result;
+        _localCliConnectionSucceeded = true;
+      });
+      _showMessage(result);
+    } catch (error) {
+      final message = _errorMessage(error, 'CLI 연결을 확인하지 못했습니다.');
+      if (mounted) {
+        setState(() {
+          _localCliStatus = message;
+          _localCliConnectionSucceeded = false;
+        });
+      }
+      _showMessage(message);
+    } finally {
+      if (mounted) setState(() => _testingLocalCli = false);
     }
   }
 
@@ -580,6 +667,15 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                             selected: snapshot.mode == LlmProviderMode.byok,
                             onTap: () => _setMode(LlmProviderMode.byok),
                           ),
+                          if (!Platform.isAndroid && !Platform.isIOS) ...[
+                            const SizedBox(height: 8),
+                            _ModeCard(
+                              title: '로컬 CLI',
+                              selected:
+                                  snapshot.mode == LlmProviderMode.localCli,
+                              onTap: () => _setMode(LlmProviderMode.localCli),
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           _ModeCard(
                             title: '오프라인 임시 답장 (테스트용)',
@@ -590,6 +686,130 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    if (!Platform.isAndroid && !Platform.isIOS) ...[
+                      _SettingsSection(
+                        title: '로컬 CLI 연결 (데스크톱 전용)',
+                        trailing: _localCliStatus == null
+                            ? null
+                            : _StatusPill(
+                                label: _localCliConnectionSucceeded
+                                    ? '연결됨'
+                                    : '확인 필요',
+                                active: _localCliConnectionSucceeded,
+                              ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              '컴퓨터에 직접 설치·로그인해 둔 공식 CLI(Claude Code, Codex, Gemini 등)를 로컬 프로세스로 호출합니다.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.black54,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: LocalCliPreset.values
+                                  .map(
+                                    (preset) => ChoiceChip(
+                                      label: Text(preset.displayName),
+                                      selected: _localCliPreset == preset,
+                                      selectedColor: PeachTalkColors.pinkSoft,
+                                      onSelected: (_) =>
+                                          _selectLocalCliPreset(preset),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                            ),
+                            const SizedBox(height: 16),
+                            TextField(
+                              controller: _localCliExecutableController,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: const InputDecoration(
+                                labelText: '실행 명령',
+                                hintText: 'claude, codex, gemini 등',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _localCliArgumentsController,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: const InputDecoration(
+                                labelText: '실행 인자',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _localCliModelController,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: const InputDecoration(
+                                labelText: '모델 이름 (선택 · 비우면 CLI 기본값)',
+                              ),
+                            ),
+                            if (_localCliStatus != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _localCliStatus!,
+                                style: TextStyle(
+                                  color: _localCliConnectionSucceeded
+                                      ? Colors.green.shade700
+                                      : PeachTalkColors.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    style: _primaryButtonStyle(),
+                                    onPressed:
+                                        _savingLocalCli || _testingLocalCli
+                                        ? null
+                                        : _saveLocalCli,
+                                    child: _savingLocalCli
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text('저장하고 사용하기'),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed:
+                                        _savingLocalCli || _testingLocalCli
+                                        ? null
+                                        : _testLocalCli,
+                                    child: _testingLocalCli
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text('CLI 연결 테스트'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     _SettingsSection(
                       title: 'ChatGPT 계정 로그인',
                       trailing: _StatusPill(
@@ -905,9 +1125,15 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                               .isSupported)
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('컴퓨터 켤 때 자동 실행 (Windows)'),
-                              subtitle: const Text(
-                                'Windows를 시작할 때 PeachTalk을 자동으로 실행합니다.',
+                              title: Text(
+                                Platform.isMacOS
+                                    ? 'macOS 로그인 시 자동 실행'
+                                    : 'Windows 로그인 시 자동 실행',
+                              ),
+                              subtitle: Text(
+                                Platform.isMacOS
+                                    ? 'macOS에 로그인할 때 PeachTalk을 자동으로 실행합니다.'
+                                    : 'Windows에 로그인할 때 PeachTalk을 자동으로 실행합니다.',
                               ),
                               value: _windowsAutostartEnabled ?? false,
                               onChanged:
@@ -992,6 +1218,9 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             (summary) => summary.student.id == selectedStudentId,
           );
     final controller = ref.read(proactiveSettingsControllerProvider.notifier);
+    final usesLocalDesktopNotifications =
+        configuredSyncBackend == SyncBackend.none &&
+        (Platform.isWindows || Platform.isMacOS);
 
     return _SettingsSection(
       title: '선톡 · 안읽씹/읽씹 반응 설정',
@@ -1014,14 +1243,14 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
-              configuredSyncBackend == SyncBackend.none && Platform.isWindows
-                  ? '선톡 Windows 알림'
-                  : '선톡 기기 알림 (폰 / PC)',
+              usesLocalDesktopNotifications
+                  ? '로컬 데스크톱 알림'
+                  : '기기 알림 (모바일 / 데스크톱)',
             ),
             subtitle: Text(
-              configuredSyncBackend == SyncBackend.none && Platform.isWindows
-                  ? '선톡이나 읽씹 반응이 오면 Windows 알림창으로 알려 줍니다.'
-                  : '선톡이나 읽씹 반응이 오면 휴대폰 상단바나 Windows 알림창으로 알려 줍니다.',
+              usesLocalDesktopNotifications
+                  ? '선톡이나 읽씹 반응이 오면 시스템 알림으로 알려 줍니다.'
+                  : '선톡이나 읽씹 반응이 오면 이 기기의 시스템 알림으로 알려 줍니다.',
             ),
             value: settings.osNotificationsEnabled,
             onChanged: controller.setOsNotificationsEnabled,
@@ -1032,8 +1261,8 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
               onPressed: _sendTestNotification,
               icon: const Icon(Icons.notifications_active_outlined),
               label: Text(
-                configuredSyncBackend == SyncBackend.none && Platform.isWindows
-                    ? 'Windows 알림 테스트'
+                usesLocalDesktopNotifications
+                    ? '시스템 알림 테스트'
                     : '기기 알림 권한 확인 · 테스트 알림',
               ),
             ),
@@ -1220,6 +1449,7 @@ String _presetLabel(ByokPreset preset) => switch (preset) {
   ByokPreset.openai => 'OpenAI',
   ByokPreset.claude => 'Claude',
   ByokPreset.gemini => 'Gemini',
+  ByokPreset.grok => 'Grok (xAI)',
   ByokPreset.openrouter => 'OpenRouter',
   ByokPreset.ollama => 'Ollama (로컬)',
   ByokPreset.custom => '직접 입력',
