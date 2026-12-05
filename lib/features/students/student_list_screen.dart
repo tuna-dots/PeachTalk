@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/peachtalk_theme.dart';
+import '../../core/platform/desktop_window_service.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/local/models/local_models.dart';
 import '../../data/sync/sync_providers.dart';
 import '../chat/chat_controller.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_room_screen.dart';
+import '../chat/sticker_catalog.dart';
 import '../proactive/proactive_providers.dart';
 import '../settings/ai_settings_screen.dart';
 import '../settings/settings_providers.dart';
@@ -118,6 +120,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(initialSeedProvider);
+    ref.watch(crossWindowDbRefreshProvider);
     ref.watch(aiSettingsControllerProvider);
     ref.watch(syncControllerProvider);
     ref.watch(syncTickerProvider);
@@ -239,7 +242,9 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 760;
+          final separateWindows =
+              DesktopWindowService.supportsSeparateChatWindows;
+          final isWide = !separateWindows && constraints.maxWidth >= 760;
           final effectiveSelectedId =
               allSummaries.any((item) => item.student.id == _selectedStudentId)
               ? _selectedStudentId
@@ -386,7 +391,14 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                       ref.read(latestProactiveBannerProvider.notifier).clear(),
                   onTap: () {
                     ref.read(latestProactiveBannerProvider.notifier).clear();
-                    if (isWide) {
+                    if (separateWindows) {
+                      unawaited(
+                        DesktopWindowService.openChatWindow(
+                          studentId: proactiveBanner.studentId,
+                          studentName: proactiveBanner.studentName,
+                        ),
+                      );
+                    } else if (isWide) {
                       setState(() {
                         _selectedStudentId = proactiveBanner.studentId;
                       });
@@ -522,7 +534,14 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                             );
                           },
                           onTapRow: () {
-                            if (isWide) {
+                            if (separateWindows) {
+                              unawaited(
+                                DesktopWindowService.openChatWindow(
+                                  studentId: summary.student.id,
+                                  studentName: summary.student.name,
+                                ),
+                              );
+                            } else if (isWide) {
                               setState(() {
                                 _selectedStudentId = summary.student.id;
                               });
@@ -610,6 +629,17 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
       builder: (_) => _TemporaryStudentPicker(summaries: summaries),
     );
     if (studentId == null || !mounted || !context.mounted) return;
+    final summary = _firstWhereOrNull(
+      summaries,
+      (item) => item.student.id == studentId,
+    );
+    if (DesktopWindowService.supportsSeparateChatWindows && summary != null) {
+      await DesktopWindowService.openTempChatWindow(
+        studentId: studentId,
+        studentName: summary.student.name,
+      );
+      return;
+    }
     final id = ref
         .read(chatControllerProvider.notifier)
         .createTemporarySession(studentId);
@@ -1388,7 +1418,11 @@ class _StudentRow extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            summary.lastMessagePreview ?? '대화를 시작해 보세요.',
+                            summary.lastMessagePreview == null
+                                ? '대화를 시작해 보세요.'
+                                : formatMessagePreview(
+                                    summary.lastMessagePreview!,
+                                  ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

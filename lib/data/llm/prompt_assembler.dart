@@ -1,4 +1,5 @@
 import 'llm_provider.dart';
+import '../../features/chat/sticker_catalog.dart';
 
 String buildCurrentTimeContextHint(
   DateTime localNow, {
@@ -108,6 +109,7 @@ class PromptAssembler {
       '감정선을 단 한 문장도 흐트러뜨리지 말고 100% 일관되게 연기해.\n'
       '- 현재 감정(평온 / 기쁨 / 부끄러움 / 서운함 / 삐짐 / 화남)을 말투에 자연스럽게 반영해.\n'
       '- 현재 시간대, 평일·주말, 계절, 마지막 메시지 이후 흐른 시간을 자연스럽게 반영하되 정확한 시각을 기계적으로 읊지 마.\n'
+      '- 상대가 이모티콘을 보냈을 때는 이모티콘 속 캐릭터의 이름이나 정체에 반응하지 말고, 그 이모티콘이 전하려는 감정·뉘앙스·상황에만 자연스럽게 반응해.\n'
       '- 선생님이 거칠거나 무례하거나 무시하는 말을 반복하면 이 학생의 성격에 '
       '맞춰 감정을 서운함, 삐짐, 화남으로 바꿔.\n'
       '- 서운함, 삐짐, 화남인 동안에는 형식적인 한마디만으로 바로 용서하지 '
@@ -133,7 +135,14 @@ class PromptAssembler {
 
     return AssembledChatPrompt(
       systemInstruction: sections.join('\n\n'),
-      messages: List<LlmPromptMessage>.unmodifiable(payload.recentMessages),
+      messages: List<LlmPromptMessage>.unmodifiable(
+        payload.recentMessages.map(
+          (message) => LlmPromptMessage(
+            sender: message.sender,
+            content: formatMessageForLlm(message.content),
+          ),
+        ),
+      ),
     );
   }
 

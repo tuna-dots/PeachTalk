@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/peachtalk_theme.dart';
+import '../../core/platform/desktop_window_service.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/sync/sync_providers.dart';
@@ -14,18 +15,21 @@ import '../students/widgets/student_avatar.dart';
 import '../settings/settings_providers.dart';
 import 'chat_controller.dart';
 import 'chat_providers.dart';
+import 'sticker_catalog.dart';
 
 class ChatRoomScreen extends ConsumerStatefulWidget {
   const ChatRoomScreen({
     super.key,
     required this.studentId,
     this.embedded = false,
+    this.standaloneWindow = false,
     this.temporarySessionId,
     this.onCloseTemporarySession,
   });
 
   final String studentId;
   final bool embedded;
+  final bool standaloneWindow;
   final String? temporarySessionId;
   final VoidCallback? onCloseTemporarySession;
 
@@ -111,14 +115,18 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
     _textController.clear();
+    _sendContent(text);
+  }
+
+  void _sendContent(String content) {
     if (widget.isTemporary) {
       ref
           .read(chatControllerProvider.notifier)
-          .sendTemporaryMessage(widget.temporarySessionId!, text);
+          .sendTemporaryMessage(widget.temporarySessionId!, content);
     } else {
       ref
           .read(chatControllerProvider.notifier)
-          .sendTeacherMessage(widget.studentId, text);
+          .sendTeacherMessage(widget.studentId, content);
     }
   }
 
@@ -407,8 +415,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => _chatController
-                      .clearTemporarySessionMessages(widget.temporarySessionId!),
+                  onPressed: () =>
+                      _chatController.clearTemporarySessionMessages(
+                        widget.temporarySessionId!,
+                      ),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -496,6 +506,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             }
           },
           onSubmitText: _submitText,
+          onSendSticker: (sticker) => _sendContent(
+            stickerWireText(sticker.id),
+          ),
         ),
       ],
     );
@@ -507,6 +520,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     return Scaffold(
       backgroundColor: PeachTalkColors.chatCanvas,
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.standaloneWindow,
         backgroundColor: PeachTalkColors.pinkPrimary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -615,7 +629,14 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           if (!widget.isTemporary)
             IconButton(
               tooltip: '새 임시 채팅 열기',
-              onPressed: () {
+              onPressed: () async {
+                if (DesktopWindowService.supportsSeparateChatWindows) {
+                  await DesktopWindowService.openTempChatWindow(
+                    studentId: widget.studentId,
+                    studentName: studentName,
+                  );
+                  return;
+                }
                 final sessionId = ref
                     .read(chatControllerProvider.notifier)
                     .createTemporarySession(widget.studentId);
@@ -842,6 +863,7 @@ class _ChatMessageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isStudent = message.sender == 'student';
     final timeLabel = _formatKoreanTime(message.createdAt);
+    final sticker = parseStickerMessage(message.content);
 
     if (!isStudent) {
       return Padding(
@@ -864,11 +886,13 @@ class _ChatMessageRow extends StatelessWidget {
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 300),
-                child: _SpeechBubble(
-                  text: message.content,
-                  isStudent: false,
-                  showTail: isFirstInGroup,
-                ),
+                child: sticker == null
+                    ? _SpeechBubble(
+                        text: message.content,
+                        isStudent: false,
+                        showTail: isFirstInGroup,
+                      )
+                    : _StickerMessage(sticker: sticker),
               ),
             ),
           ],
@@ -915,11 +939,13 @@ class _ChatMessageRow extends StatelessWidget {
                     Flexible(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 290),
-                        child: _SpeechBubble(
-                          text: message.content,
-                          isStudent: true,
-                          showTail: isFirstInGroup,
-                        ),
+                        child: sticker == null
+                            ? _SpeechBubble(
+                                text: message.content,
+                                isStudent: true,
+                                showTail: isFirstInGroup,
+                              )
+                            : _StickerMessage(sticker: sticker),
                       ),
                     ),
                     if (showTimestamp)
@@ -939,6 +965,37 @@ class _ChatMessageRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StickerMessage extends StatelessWidget {
+  const _StickerMessage({required this.sticker});
+
+  final BlueArchiveSticker sticker;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: '이모티콘, ${sticker.caption}',
+      child: Image.asset(
+        sticker.assetPath,
+        width: 132,
+        height: 132,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const SizedBox(
+          width: 132,
+          height: 132,
+          child: Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              size: 36,
+              color: PeachTalkColors.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1145,7 +1202,7 @@ class _TypingBubbleRowState extends State<_TypingBubbleRow>
   }
 }
 
-class _BottomInputDock extends StatelessWidget {
+class _BottomInputDock extends StatefulWidget {
   const _BottomInputDock({
     required this.choices,
     required this.isTyping,
@@ -1153,6 +1210,7 @@ class _BottomInputDock extends StatelessWidget {
     required this.focusNode,
     required this.onSelectChoice,
     required this.onSubmitText,
+    required this.onSendSticker,
   });
 
   final List<String> choices;
@@ -1161,6 +1219,30 @@ class _BottomInputDock extends StatelessWidget {
   final FocusNode focusNode;
   final ValueChanged<String> onSelectChoice;
   final VoidCallback onSubmitText;
+  final ValueChanged<BlueArchiveSticker> onSendSticker;
+
+  @override
+  State<_BottomInputDock> createState() => _BottomInputDockState();
+}
+
+class _BottomInputDockState extends State<_BottomInputDock> {
+  bool _showPicker = false;
+  bool _showStickers = true;
+  String _emojiCategory = kEmojiCategories.keys.first;
+
+  void _insertEmoji(String emoji) {
+    final value = widget.controller.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final text = value.text.replaceRange(start, end, emoji);
+    widget.controller.value = value.copyWith(
+      text: text,
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+      composing: TextRange.empty,
+    );
+    widget.focusNode.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1168,7 +1250,7 @@ class _BottomInputDock extends StatelessWidget {
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.macOS ||
         defaultTargetPlatform == TargetPlatform.linux;
-    focusNode.onKeyEvent = (_, event) {
+    widget.focusNode.onKeyEvent = (_, event) {
       if (!isDesktop) return KeyEventResult.ignored;
       if (event is KeyDownEvent &&
           (event.logicalKey == LogicalKeyboardKey.enter ||
@@ -1178,7 +1260,7 @@ class _BottomInputDock extends StatelessWidget {
             HardwareKeyboard.instance.isAltPressed) {
           return KeyEventResult.ignored;
         }
-        if (!isTyping) onSubmitText();
+        if (!widget.isTyping) widget.onSubmitText();
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -1194,7 +1276,7 @@ class _BottomInputDock extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (choices.isNotEmpty)
+            if (widget.choices.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                 child: Container(
@@ -1253,10 +1335,10 @@ class _BottomInputDock extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (var i = 0; i < choices.length; i++) ...[
+                            for (var i = 0; i < widget.choices.length; i++) ...[
                               if (i > 0) const SizedBox(height: 6),
                               FilledButton(
-                                onPressed: () => onSelectChoice(choices[i]),
+                                onPressed: () => widget.onSelectChoice(widget.choices[i]),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: PeachTalkColors.choiceBlue,
                                   foregroundColor: Colors.white,
@@ -1270,7 +1352,7 @@ class _BottomInputDock extends StatelessWidget {
                                   ),
                                 ),
                                 child: Text(
-                                  choices[i],
+                                  widget.choices[i],
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 13.5,
@@ -1291,18 +1373,39 @@ class _BottomInputDock extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  IconButton(
+                    onPressed: widget.isTyping
+                        ? null
+                        : () {
+                            setState(() => _showPicker = !_showPicker);
+                            if (_showPicker) widget.focusNode.unfocus();
+                          },
+                    tooltip: _showPicker ? '이모티콘 선택기 닫기' : '이모티콘 선택기 열기',
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    color: _showPicker
+                        ? PeachTalkColors.pinkDeep
+                        : PeachTalkColors.textSecondary,
+                    icon: const Icon(
+                      Icons.sentiment_satisfied_alt_rounded,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      enabled: !isTyping,
+                      controller: widget.controller,
+                      focusNode: widget.focusNode,
+                      enabled: !widget.isTyping,
                       keyboardType: TextInputType.multiline,
                       textInputAction: TextInputAction.newline,
                       minLines: 1,
                       maxLines: 5,
                       style: const TextStyle(fontSize: 14),
                       decoration: InputDecoration(
-                        hintText: isTyping
+                        hintText: widget.isTyping
                             ? '학생이 답장을 입력하고 있습니다...'
                             : '메시지를 입력하세요...',
                         hintStyle: const TextStyle(
@@ -1334,13 +1437,13 @@ class _BottomInputDock extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: isTyping
+                    color: widget.isTyping
                         ? PeachTalkColors.borderSubtle
                         : PeachTalkColors.pinkPrimary,
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: isTyping ? null : onSubmitText,
+                      onTap: widget.isTyping ? null : widget.onSubmitText,
                       child: const SizedBox(
                         width: 42,
                         height: 42,
@@ -1355,9 +1458,151 @@ class _BottomInputDock extends StatelessWidget {
                 ],
               ),
             ),
+            if (_showPicker) _buildPicker(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPicker() {
+    return Container(
+      height: 250,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: PeachTalkColors.surfaceWhite,
+        border: Border(top: BorderSide(color: PeachTalkColors.borderSubtle)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('블아 스티커')),
+                ButtonSegment(value: false, label: Text('이모지')),
+              ],
+              selected: {_showStickers},
+              showSelectedIcon: false,
+              onSelectionChanged: (value) => setState(
+                () => _showStickers = value.first,
+              ),
+              style: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _showStickers ? _buildStickerGrid() : _buildEmojiPicker(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStickerGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.88,
+      ),
+      itemCount: kBlueArchiveStickers.length,
+      itemBuilder: (context, index) {
+        final sticker = kBlueArchiveStickers[index];
+        return Semantics(
+          button: true,
+          label: '이모티콘, ${sticker.caption}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              widget.onSendSticker(sticker);
+              setState(() => _showPicker = false);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Image.asset(
+                      sticker.assetPath,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: PeachTalkColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    sticker.caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: PeachTalkColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEmojiPicker() {
+    final emojis = kEmojiCategories[_emojiCategory]!;
+    return Column(
+      children: [
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            children: [
+              for (final category in kEmojiCategories.keys)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: ChoiceChip(
+                    label: Text(category),
+                    selected: category == _emojiCategory,
+                    onSelected: (_) => setState(() => _emojiCategory = category),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 52,
+              mainAxisSpacing: 2,
+              crossAxisSpacing: 2,
+            ),
+            itemCount: emojis.length,
+            itemBuilder: (context, index) {
+              final emoji = emojis[index];
+              return Semantics(
+                button: true,
+                label: '$emoji 이모지 입력',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _insertEmoji(emoji),
+                  child: Center(
+                    child: Text(emoji, style: const TextStyle(fontSize: 25)),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

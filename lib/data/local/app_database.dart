@@ -16,9 +16,12 @@ part 'app_database.g.dart';
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? openNativeConnection());
+    : isInMemory = false,
+      super(executor ?? openNativeConnection());
 
-  AppDatabase.inMemory() : super(openInMemoryConnection());
+  AppDatabase.inMemory() : isInMemory = true, super(openInMemoryConnection());
+
+  final bool isInMemory;
 
   @override
   int get schemaVersion => 5;
@@ -43,6 +46,10 @@ class AppDatabase extends _$AppDatabase {
       }
     },
     beforeOpen: (details) async {
+      if (!isInMemory) {
+        await customStatement('PRAGMA journal_mode = WAL');
+        await customStatement('PRAGMA busy_timeout = 5000');
+      }
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
