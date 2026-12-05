@@ -126,6 +126,17 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _sendTestNotification() async {
+    final service = ref.read(localNotificationServiceProvider);
+    await service.requestPermission();
+    await service.showProactiveNotification(
+      title: 'PeachTalk · 알림 테스트',
+      body: '선생님! 기기 알림이 정상적으로 연결되었습니다.',
+      studentId: 'test-notification',
+    );
+    _showMessage('테스트 알림을 보냈습니다. 알림이 안 보이면 기기 설정에서 PeachTalk 알림 권한을 허용해 주세요.');
+  }
+
   String _errorMessage(Object error, String fallback) {
     final message = error.toString().replaceFirst('Exception: ', '').trim();
     return message.isEmpty ? fallback : '$fallback\n$message';
@@ -932,6 +943,14 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             ),
             value: settings.osNotificationsEnabled,
             onChanged: controller.setOsNotificationsEnabled,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _sendTestNotification,
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('기기 알림 권한 확인 · 테스트 알림'),
+            ),
           ),
           const SizedBox(height: 8),
           const Text('선톡 받을 대상', style: TextStyle(fontWeight: FontWeight.w700)),

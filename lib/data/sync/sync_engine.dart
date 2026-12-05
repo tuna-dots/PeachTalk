@@ -9,6 +9,7 @@ final class SyncRunResult {
     required this.pulledCount,
     this.cursor,
     this.message,
+    this.newUnreadStudentMessages = const [],
   });
 
   final bool ran;
@@ -16,6 +17,14 @@ final class SyncRunResult {
   final int pulledCount;
   final String? cursor;
   final String? message;
+  final List<SyncedStudentAlert> newUnreadStudentMessages;
+}
+
+final class SyncedStudentAlert {
+  const SyncedStudentAlert({required this.studentId, required this.preview});
+
+  final String studentId;
+  final String preview;
 }
 
 final class SyncEngine {
@@ -59,6 +68,7 @@ final class SyncEngine {
     var pushedCount = 0;
     var pulledCount = 0;
     String? nextCursor;
+    final newUnreadStudentMessages = <SyncedStudentAlert>[];
 
     Future<void> pushPending() async {
       while (true) {
@@ -75,12 +85,78 @@ final class SyncEngine {
 
     Future<void> pullUpdates() async {
       final delta = await _adapter.pullDelta(cursor: lastCursor);
+      if (!isInitialSync) {
+        final now = DateTime.now().toUtc();
+        final cutoff = now.subtract(const Duration(minutes: 30));
+        final candidates =
+            <
+              ({
+                String id,
+                String studentId,
+                String preview,
+                DateTime createdAt,
+              })
+            >[];
+        for (final message in delta.messages) {
+          final id = message['id'];
+          final studentId = message['student_id'];
+          final preview = message['content'];
+          final createdAtValue = message['created_at'];
+          final createdAt = createdAtValue is DateTime
+              ? createdAtValue.toUtc()
+              : createdAtValue is String
+              ? DateTime.tryParse(createdAtValue)?.toUtc()
+              : null;
+          if (id is! String ||
+              studentId is! String ||
+              preview is! String ||
+              message['sender'] != 'student' ||
+              message['is_deleted'] == true ||
+              message['is_read'] == true ||
+              createdAt == null ||
+              createdAt.isBefore(cutoff) ||
+              createdAt.isAfter(now)) {
+            continue;
+          }
+          candidates.add((
+            id: id,
+            studentId: studentId,
+            preview: preview,
+            createdAt: createdAt,
+          ));
+        }
+        final existingIds = await _repository.findExistingMessageIds(
+          candidates.map((candidate) => candidate.id),
+        );
+        final latestByStudent =
+            <String, ({String preview, DateTime createdAt})>{};
+        for (final candidate in candidates) {
+          if (existingIds.contains(candidate.id)) continue;
+          final current = latestByStudent[candidate.studentId];
+          if (current == null ||
+              candidate.createdAt.isAfter(current.createdAt)) {
+            latestByStudent[candidate.studentId] = (
+              preview: candidate.preview,
+              createdAt: candidate.createdAt,
+            );
+          }
+        }
+        newUnreadStudentMessages.addAll(
+          latestByStudent.entries.map(
+            (entry) => SyncedStudentAlert(
+              studentId: entry.key,
+              preview: entry.value.preview,
+            ),
+          ),
+        );
+      }
       await _repository.applyRemoteChanges(delta);
       nextCursor = delta.cursor;
       if (nextCursor != null && nextCursor!.isNotEmpty) {
         await _cursorStore.write(cursorKey, nextCursor!);
       }
-      pulledCount = delta.students.length +
+      pulledCount =
+          delta.students.length +
           delta.messages.length +
           delta.studentMemories.length +
           delta.teacherProfiles.length;
@@ -99,6 +175,7 @@ final class SyncEngine {
       pushedCount: pushedCount,
       pulledCount: pulledCount,
       cursor: nextCursor ?? lastCursor,
+      newUnreadStudentMessages: newUnreadStudentMessages,
     );
   }
 }

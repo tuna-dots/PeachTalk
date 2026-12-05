@@ -109,6 +109,15 @@ final class DriftRepository {
     return _dao.watchActiveStudent(studentId);
   }
 
+  Future<Set<String>> findExistingMessageIds(Iterable<String> ids) async {
+    final uniqueIds = ids.toSet();
+    if (uniqueIds.isEmpty) return const {};
+    final rows = await (db.select(
+      db.messages,
+    )..where((message) => message.id.isIn(uniqueIds))).get();
+    return rows.map((message) => message.id).toSet();
+  }
+
   Stream<List<Message>> watchMessages(String studentId) {
     return _dao.watchActiveMessages(studentId);
   }

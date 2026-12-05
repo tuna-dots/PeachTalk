@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/sync_config.dart';
+import '../../features/chat/chat_providers.dart';
 import '../../features/proactive/proactive_models.dart';
 import '../../features/proactive/proactive_providers.dart';
 import '../../features/settings/settings_providers.dart';
@@ -129,6 +130,9 @@ final class SyncController extends Notifier<SyncUiState> {
       if (result.ran && result.pulledCount > 0) {
         await _applyPulledPreferences();
       }
+      if (result.ran && result.newUnreadStudentMessages.isNotEmpty) {
+        await _showSyncedMessageNotifications(result.newUnreadStudentMessages);
+      }
       await _refreshStatus();
     } catch (error) {
       if (!ref.mounted) return;
@@ -140,6 +144,46 @@ final class SyncController extends Notifier<SyncUiState> {
           _resyncQueued = false;
           unawaited(syncInBackgroundIfAuthenticated());
         }
+      }
+    }
+  }
+
+  Future<void> _showSyncedMessageNotifications(
+    List<SyncedStudentAlert> alerts,
+  ) async {
+    final notificationsEnabled =
+        ref
+            .read(proactiveSettingsControllerProvider)
+            .value
+            ?.osNotificationsEnabled ??
+        true;
+    final activeStudentId = ref.read(activeChatStudentIdProvider);
+    for (final alert in alerts) {
+      if (!ref.mounted || alert.studentId == activeStudentId) continue;
+      final student = await ref
+          .read(driftRepositoryProvider)
+          .watchStudent(alert.studentId)
+          .first;
+      if (student == null || !ref.mounted) continue;
+      ref
+          .read(latestProactiveBannerProvider.notifier)
+          .show(
+            ProactiveNotificationEvent(
+              studentId: alert.studentId,
+              studentName: student.name,
+              preview: alert.preview,
+              kind: ProactiveTriggerKind.opener,
+              createdAtUtc: DateTime.now().toUtc(),
+            ),
+          );
+      if (notificationsEnabled) {
+        await ref
+            .read(localNotificationServiceProvider)
+            .showProactiveNotification(
+              title: '${student.name} · 새 메시지',
+              body: alert.preview,
+              studentId: alert.studentId,
+            );
       }
     }
   }
