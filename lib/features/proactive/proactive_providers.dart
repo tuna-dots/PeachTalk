@@ -210,6 +210,15 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
             .read(syncControllerProvider.notifier)
             .syncInBackgroundIfAuthenticated(),
       );
+      unawaited(
+        ref
+            .read(syncControllerProvider.notifier)
+            .notifyDevicesOfMessage(
+              studentId: event.studentId,
+              title: event.studentName,
+              body: event.preview,
+            ),
+      );
       final notificationsEnabled =
           ref
               .read(proactiveSettingsControllerProvider)

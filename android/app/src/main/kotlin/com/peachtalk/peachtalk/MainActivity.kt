@@ -28,5 +28,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         @Volatile
         var isForeground = false
+
+        @Volatile
+        var activeStudentId: String? = null
     }
 }

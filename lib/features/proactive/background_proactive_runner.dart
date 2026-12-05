@@ -114,6 +114,11 @@ Future<void> runAndroidBackgroundProactiveCheck() async {
         cursorStore: secretStore,
       );
       final result = await syncEngine!.syncNow();
+      for (final studentId in result.readStudentIds) {
+        if (await repository.unreadStudentMessageCount(studentId) == 0) {
+          await LocalNotificationService().cancelNotification(studentId);
+        }
+      }
       final synced = await _readSyncedProactiveSettings(repository);
       if (synced != null) {
         await secretStore.write(

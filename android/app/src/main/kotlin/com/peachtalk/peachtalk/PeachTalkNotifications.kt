@@ -17,6 +17,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.TimeUnit
@@ -60,6 +61,16 @@ object PeachTalkNotifications {
         )
     }
 
+    fun cancelNotification(context: Context, studentId: String) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(studentId.hashCode())
+    }
+
+    fun cancelAllNotifications(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancelAll()
+    }
+
     fun scheduleBackgroundWork(context: Context) {
         val request = PeriodicWorkRequestBuilder<ProactiveBackgroundWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -97,6 +108,27 @@ object PeachTalkNotifications {
                         call.argument<String>("studentId") ?: "",
                     )
                     result.success(null)
+                }
+                "cancelNotification" -> {
+                    call.argument<String>("studentId")?.let { cancelNotification(context, it) }
+                    result.success(null)
+                }
+                "cancelAllNotifications" -> {
+                    cancelAllNotifications(context)
+                    result.success(null)
+                }
+                "setActiveStudentId" -> {
+                    MainActivity.activeStudentId = call.argument<String>("studentId")
+                    result.success(null)
+                }
+                "getFcmToken" -> {
+                    try {
+                        FirebaseMessaging.getInstance().token
+                            .addOnSuccessListener { result.success(it) }
+                            .addOnFailureListener { result.success(null) }
+                    } catch (_: Throwable) {
+                        result.success(null)
+                    }
                 }
                 "scheduleBackgroundWork" -> { scheduleBackgroundWork(context); result.success(null) }
                 "cancelBackgroundWork" -> { cancelBackgroundWork(context); result.success(null) }

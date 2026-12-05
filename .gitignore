@@ -56,3 +56,5 @@ app.*.map.json
 *.zip
 .env
 .env.*
+android/app/google-services.json
+*firebase-adminsdk*.json

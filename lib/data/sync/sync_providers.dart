@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -103,6 +104,8 @@ final syncTickerProvider = Provider<Timer?>((ref) {
 });
 
 final class SyncController extends Notifier<SyncUiState> {
+  static const _pushDeviceIdKey = 'peachtalk_push_device_id_v1';
+
   bool _resyncQueued = false;
 
   @override
@@ -115,6 +118,7 @@ final class SyncController extends Notifier<SyncUiState> {
     await _refreshStatus();
     if (!ref.mounted) return;
     if (configuredSyncBackend != SyncBackend.none && state.isAuthenticated) {
+      await registerPushTokenIfAndroid();
       await syncInBackgroundIfAuthenticated();
     }
     if (ref.mounted) await _applyPulledPreferences();
@@ -127,6 +131,7 @@ final class SyncController extends Notifier<SyncUiState> {
       final result = await ref.read(syncEngineProvider).syncNow();
       if (!ref.mounted) return;
       state = state.copyWith(lastResult: result);
+      await _dismissReadNotifications(result);
       if (result.ran && result.pulledCount > 0) {
         await _applyPulledPreferences();
       }
@@ -145,6 +150,65 @@ final class SyncController extends Notifier<SyncUiState> {
           unawaited(syncInBackgroundIfAuthenticated());
         }
       }
+    }
+  }
+
+  Future<void> _dismissReadNotifications(SyncRunResult result) async {
+    final repository = ref.read(driftRepositoryProvider);
+    final notificationService = ref.read(localNotificationServiceProvider);
+    final banner = ref.read(latestProactiveBannerProvider);
+    final studentIds = <String>{...result.readStudentIds};
+    if (banner != null) studentIds.add(banner.studentId);
+    for (final studentId in studentIds) {
+      if (await repository.unreadStudentMessageCount(studentId) != 0) continue;
+      await notificationService.cancelNotification(studentId);
+      if (!ref.mounted) return;
+      final currentBanner = ref.read(latestProactiveBannerProvider);
+      if (currentBanner?.studentId == studentId) {
+        ref.read(latestProactiveBannerProvider.notifier).clear();
+      }
+    }
+  }
+
+  Future<void> registerPushTokenIfAndroid() async {
+    if (!Platform.isAndroid) return;
+    final adapter = ref.read(syncAdapterProvider);
+    if (adapter is! SupabaseSyncAdapter || !await adapter.isAuthenticated()) {
+      return;
+    }
+    final token = await ref
+        .read(localNotificationServiceProvider)
+        .getFcmToken();
+    if (token == null || token.isEmpty) return;
+    final store = ref.read(secureKeyValueStoreProvider);
+    var deviceId = await store.read(_pushDeviceIdKey);
+    if (deviceId == null || deviceId.isEmpty) {
+      deviceId = _newUuidV4();
+      await store.write(_pushDeviceIdKey, deviceId);
+    }
+    await adapter.registerDevicePushToken(deviceId: deviceId, token: token);
+  }
+
+  Future<void> notifyDevicesOfMessage({
+    required String studentId,
+    required String title,
+    required String body,
+  }) async {
+    final adapter = ref.read(syncAdapterProvider);
+    if (adapter is SupabaseSyncAdapter && await adapter.isAuthenticated()) {
+      await adapter.sendPushEvent(
+        action: 'message',
+        studentId: studentId,
+        title: title,
+        body: body,
+      );
+    }
+  }
+
+  Future<void> notifyDevicesOfRead(String studentId) async {
+    final adapter = ref.read(syncAdapterProvider);
+    if (adapter is SupabaseSyncAdapter && await adapter.isAuthenticated()) {
+      await adapter.sendPushEvent(action: 'read', studentId: studentId);
     }
   }
 
@@ -266,6 +330,7 @@ final class SyncController extends Notifier<SyncUiState> {
       if (ref.mounted) state = state.copyWith(isSyncing: false);
     }
     if (signedIn && ref.mounted) {
+      await registerPushTokenIfAndroid();
       await syncNow();
     }
   }
@@ -292,6 +357,7 @@ final class SyncController extends Notifier<SyncUiState> {
       if (ref.mounted) state = state.copyWith(isSyncing: false);
     }
     if (signedInImmediately && ref.mounted) {
+      await registerPushTokenIfAndroid();
       await syncNow();
     }
     return signedInImmediately;
@@ -337,4 +403,15 @@ final class SyncController extends Notifier<SyncUiState> {
   String _messageFor(Object error) => error is SyncException
       ? error.message
       : '동기화 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
+String _newUuidV4() {
+  final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }

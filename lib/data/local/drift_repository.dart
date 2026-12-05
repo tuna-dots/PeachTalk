@@ -435,11 +435,11 @@ final class DriftRepository {
     });
   }
 
-  Future<void> markStudentMessagesRead(String studentId) {
+  Future<int> markStudentMessagesRead(String studentId) {
     return db.transaction(() async {
       final unread = await _dao.getUnreadActiveStudentMessages(studentId);
       if (unread.isEmpty) {
-        return;
+        return 0;
       }
 
       final now = _utcNow();
@@ -468,7 +468,12 @@ final class DriftRepository {
           createdAt: now,
         );
       }
+      return unread.length;
     });
+  }
+
+  Future<int> unreadStudentMessageCount(String studentId) async {
+    return (await _dao.getUnreadActiveStudentMessages(studentId)).length;
   }
 
   Future<void> softDeleteMessage(String messageId) {

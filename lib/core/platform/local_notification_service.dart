@@ -108,6 +108,41 @@ New-ItemProperty -Path \$appIdPath -Name 'DisplayName' -Value 'PeachTalk' -Prope
     }
   }
 
+  Future<void> cancelNotification(String studentId) async {
+    if (_isFlutterTest || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('cancelNotification', <String, String>{
+        'studentId': studentId,
+      });
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  Future<void> setActiveStudentId(String? studentId) async {
+    if (_isFlutterTest || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('setActiveStudentId', <String, String?>{
+        'studentId': studentId,
+      });
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  Future<String?> getFcmToken() async {
+    if (_isFlutterTest || !Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('getFcmToken');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> syncBackgroundSchedule({required bool enabled}) async {
     if (_isFlutterTest || !Platform.isAndroid) return;
     try {

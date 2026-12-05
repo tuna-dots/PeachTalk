@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/sync_config.dart';
@@ -33,6 +34,7 @@ final class SupabaseSyncAdapter implements SyncAdapter {
   static const _refreshTokenKey = 'peachtalk_sync_supabase_refresh_token';
   static const _expiresAtKey = 'peachtalk_sync_supabase_expires_at';
   static const _userEmailKey = 'peachtalk_sync_supabase_user_email';
+  static const _userIdKey = 'peachtalk_sync_supabase_user_id';
 
   final SecureKeyValueStore _secretStore;
   final String _supabaseUrl;
@@ -61,6 +63,66 @@ final class SupabaseSyncAdapter implements SyncAdapter {
   Future<String?> currentUserEmail() async {
     if (!await isAuthenticated()) return null;
     return _secretStore.read(_userEmailKey);
+  }
+
+  Future<void> registerDevicePushToken({
+    required String deviceId,
+    required String token,
+    String platform = 'android',
+  }) async {
+    if (deviceId.isEmpty || token.isEmpty || !_isConfigured) return;
+    try {
+      final accessToken = await _validAccessToken();
+      if (accessToken == null || accessToken.isEmpty) return;
+      final userId = await _ensureUserId(accessToken);
+      if (userId == null || userId.isEmpty) return;
+      final response = await _httpClient.post(
+        _restUri('device_push_tokens', {'on_conflict': 'id'}),
+        headers: _restHeaders(accessToken, prefer: true),
+        body: jsonEncode({
+          'id': deviceId,
+          'user_id': userId,
+          'token': token,
+          'platform': platform,
+          'updated_at': _clock.now().toUtc().toIso8601String(),
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+          'PeachTalk push token registration failed (HTTP ${response.statusCode})',
+        );
+      }
+    } catch (error) {
+      debugPrint('PeachTalk push token registration failed: $error');
+    }
+  }
+
+  Future<void> sendPushEvent({
+    required String action,
+    required String studentId,
+    String? title,
+    String? body,
+  }) async {
+    if (!_isConfigured) return;
+    try {
+      final accessToken = await _validAccessToken();
+      if (accessToken == null || accessToken.isEmpty) return;
+      final response = await _httpClient.post(
+        Uri.parse('${_baseUrl()}/functions/v1/send-push'),
+        headers: _restHeaders(accessToken),
+        body: jsonEncode({
+          'action': action,
+          'studentId': studentId,
+          'title': ?title,
+          'body': ?body,
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('PeachTalk push event failed (HTTP ${response.statusCode})');
+      }
+    } catch (error) {
+      debugPrint('PeachTalk push event failed: $error');
+    }
   }
 
   Future<void> signInWithPassword({
@@ -256,6 +318,7 @@ final class SupabaseSyncAdapter implements SyncAdapter {
     };
     final user = payload['user'];
     final responseEmail = user is Map ? user['email'] : null;
+    final responseUserId = user is Map ? user['id'] : null;
     await _secretStore.write(_accessTokenKey, accessToken);
     await _secretStore.write(_refreshTokenKey, refreshToken);
     await _secretStore.write(
@@ -266,6 +329,24 @@ final class SupabaseSyncAdapter implements SyncAdapter {
     if (email != null && email.isNotEmpty) {
       await _secretStore.write(_userEmailKey, email);
     }
+    if (responseUserId is String && responseUserId.isNotEmpty) {
+      await _secretStore.write(_userIdKey, responseUserId);
+    }
+  }
+
+  Future<String?> _ensureUserId(String accessToken) async {
+    final stored = await _secretStore.read(_userIdKey);
+    if (stored != null && stored.isNotEmpty) return stored;
+    final response = await _httpClient.get(
+      _authUri('user'),
+      headers: {'apikey': _anonKey, 'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) return null;
+    final payload = _decodeObject(response.body);
+    final userId = payload['id'];
+    if (userId is! String || userId.isEmpty) return null;
+    await _secretStore.write(_userIdKey, userId);
+    return userId;
   }
 
   Future<void> _clearSession() async {
@@ -273,6 +354,7 @@ final class SupabaseSyncAdapter implements SyncAdapter {
     await _secretStore.delete(_refreshTokenKey);
     await _secretStore.delete(_expiresAtKey);
     await _secretStore.delete(_userEmailKey);
+    await _secretStore.delete(_userIdKey);
   }
 
   Future<List<Map<String, Object?>>> _fetchTable(

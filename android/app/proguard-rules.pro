@@ -5,3 +5,5 @@
 }
 -keep class com.peachtalk.peachtalk.ProactiveBackgroundWorker { *; }
 -keep class androidx.work.** { *; }
+-keep class com.peachtalk.peachtalk.PeachTalkMessagingService { *; }
+-keep class com.google.firebase.messaging.** { *; }

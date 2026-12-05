@@ -126,3 +126,19 @@ create policy teacher_profile_update_own on public.teacher_profile
 drop policy if exists teacher_profile_delete_own on public.teacher_profile;
 create policy teacher_profile_delete_own on public.teacher_profile
   for delete using (auth.uid() = user_id);
+
+create table if not exists public.device_push_tokens (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token text not null,
+  platform text not null default 'android',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.device_push_tokens enable row level security;
+
+drop policy if exists "Users manage own push tokens" on public.device_push_tokens;
+create policy "Users manage own push tokens" on public.device_push_tokens
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

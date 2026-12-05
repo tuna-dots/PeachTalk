@@ -10,6 +10,7 @@ final class SyncRunResult {
     this.cursor,
     this.message,
     this.newUnreadStudentMessages = const [],
+    this.readStudentIds = const {},
   });
 
   final bool ran;
@@ -18,6 +19,7 @@ final class SyncRunResult {
   final String? cursor;
   final String? message;
   final List<SyncedStudentAlert> newUnreadStudentMessages;
+  final Set<String> readStudentIds;
 }
 
 final class SyncedStudentAlert {
@@ -69,6 +71,7 @@ final class SyncEngine {
     var pulledCount = 0;
     String? nextCursor;
     final newUnreadStudentMessages = <SyncedStudentAlert>[];
+    final readStudentIds = <String>{};
 
     Future<void> pushPending() async {
       while (true) {
@@ -85,6 +88,15 @@ final class SyncEngine {
 
     Future<void> pullUpdates() async {
       final delta = await _adapter.pullDelta(cursor: lastCursor);
+      for (final message in delta.messages) {
+        final studentId = message['student_id'];
+        if (studentId is String &&
+            message['sender'] == 'student' &&
+            message['is_read'] == true &&
+            message['is_deleted'] != true) {
+          readStudentIds.add(studentId);
+        }
+      }
       if (!isInitialSync) {
         final now = DateTime.now().toUtc();
         final cutoff = now.subtract(const Duration(minutes: 30));
@@ -176,6 +188,7 @@ final class SyncEngine {
       pulledCount: pulledCount,
       cursor: nextCursor ?? lastCursor,
       newUnreadStudentMessages: newUnreadStudentMessages,
+      readStudentIds: readStudentIds,
     );
   }
 }

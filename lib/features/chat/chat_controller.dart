@@ -11,6 +11,7 @@ import '../../data/local/drift_repository.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/local/models/local_models.dart';
 import '../../data/sync/sync_providers.dart';
+import '../proactive/proactive_providers.dart';
 import '../settings/settings_providers.dart';
 import 'chat_providers.dart';
 
@@ -151,12 +152,36 @@ final class ChatController extends Notifier<ChatUiState> {
 
   Future<void> openRoom(String studentId) async {
     ref.read(activeChatStudentIdProvider.notifier).setStudentId(studentId);
-    await _repository.markStudentMessagesRead(studentId);
+    unawaited(
+      ref.read(localNotificationServiceProvider).setActiveStudentId(studentId),
+    );
+    unawaited(
+      ref.read(localNotificationServiceProvider).cancelNotification(studentId),
+    );
+    if (ref.read(latestProactiveBannerProvider)?.studentId == studentId) {
+      ref.read(latestProactiveBannerProvider.notifier).clear();
+    }
+    final markedRead = await _repository.markStudentMessagesRead(studentId);
+    if (markedRead > 0) {
+      unawaited(
+        ref
+            .read(syncControllerProvider.notifier)
+            .syncInBackgroundIfAuthenticated(),
+      );
+      unawaited(
+        ref
+            .read(syncControllerProvider.notifier)
+            .notifyDevicesOfRead(studentId),
+      );
+    }
   }
 
   void closeRoom(String studentId) {
     if (ref.read(activeChatStudentIdProvider) == studentId) {
       ref.read(activeChatStudentIdProvider.notifier).setStudentId(null);
+      unawaited(
+        ref.read(localNotificationServiceProvider).setActiveStudentId(null),
+      );
     }
   }
 
