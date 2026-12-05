@@ -138,10 +138,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     phys_x = main_rect.right + 16 + cascade;
     phys_y = main_rect.top + cascade;
   }
-  phys_x = std::clamp(phys_x, work.left + 8,
-                      work.right - phys_width - 8);
-  phys_y = std::clamp(phys_y, work.top + 8,
-                      work.bottom - phys_height - 8);
+  const int clamp_min_x = static_cast<int>(work.left) + 8;
+  const int clamp_max_x =
+      (std::max)(clamp_min_x, static_cast<int>(work.right) - phys_width - 8);
+  const int clamp_min_y = static_cast<int>(work.top) + 8;
+  const int clamp_max_y =
+      (std::max)(clamp_min_y, static_cast<int>(work.bottom) - phys_height - 8);
+  phys_x = std::clamp(phys_x, clamp_min_x, clamp_max_x);
+  phys_y = std::clamp(phys_y, clamp_min_y, clamp_max_y);
 
   if (!window.Create(window_title, Win32Window::Point(40, 40),
                      Win32Window::Size(logical_width, logical_height))) {
