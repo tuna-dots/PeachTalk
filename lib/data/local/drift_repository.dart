@@ -624,6 +624,18 @@ final class DriftRepository {
     });
   }
 
+  Future<StudentMemory> updateStudentMemory({
+    required String studentId,
+    required String memoryText,
+  }) async {
+    final existing = await watchStudentMemory(studentId).first;
+    return upsertStudentMemory(
+      studentId: studentId,
+      memoryText: memoryText,
+      lastSummarizedMessageId: existing?.lastSummarizedMessageId,
+    );
+  }
+
   Future<void> clearAllChats({bool resetMemories = false}) {
     return db.transaction(() async {
       final activeMessages = await (db.select(

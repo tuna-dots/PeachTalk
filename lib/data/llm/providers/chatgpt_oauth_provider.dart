@@ -14,7 +14,7 @@ import '../llm_provider.dart';
 import '../prompt_assembler.dart';
 import '../reply_parser.dart';
 import '../secure_credential_store.dart';
-import 'byok_llm_provider.dart' show LlmException;
+import 'byok_llm_provider.dart' show LlmException, isTransientLlmNetworkError;
 
 final class ChatGptOAuthConfig {
   ChatGptOAuthConfig({
@@ -121,6 +121,7 @@ class ChatGptOAuthProvider implements LlmProvider {
     ExternalBrowserLauncher? browserLauncher,
   }) : _promptAssembler = promptAssembler ?? PromptAssembler(),
        _httpClient = httpClient ?? http.Client(),
+       _usesDefaultHttpClient = httpClient == null,
        _utcClock = utcClock ?? const SystemUtcClock(),
        _config = config ?? ChatGptOAuthConfig(),
        _browserLauncher = browserLauncher ?? _launchBrowser;
@@ -128,9 +129,13 @@ class ChatGptOAuthProvider implements LlmProvider {
   final SecureCredentialStore credentialStore;
   final PromptAssembler _promptAssembler;
   final http.Client _httpClient;
+  final bool _usesDefaultHttpClient;
   final UtcClock _utcClock;
   final ChatGptOAuthConfig _config;
   final ExternalBrowserLauncher _browserLauncher;
+
+  static const _requestTimeout = Duration(seconds: 90);
+  static const _retryDelay = Duration(milliseconds: 350);
 
   static Future<bool> _launchBrowser(Uri uri) async {
     if (Platform.isAndroid) {
@@ -339,13 +344,12 @@ class ChatGptOAuthProvider implements LlmProvider {
     String? userPrompt,
   }) async {
     final credentials = await _ensureValidCredentials();
-    final request = http.Request('POST', _config.responsesEndpoint)
-      ..headers.addAll({
+    final headers = <String, String>{
         HttpHeaders.authorizationHeader: 'Bearer ${credentials.accessToken}',
         HttpHeaders.contentTypeHeader: 'application/json',
         HttpHeaders.acceptHeader: 'text/event-stream',
-      })
-      ..body = jsonEncode({
+      };
+    final requestBody = jsonEncode({
         'model': credentials.model.isEmpty ? 'gpt-5-codex' : credentials.model,
         'instructions': instructions,
         'input': [
@@ -367,13 +371,16 @@ class ChatGptOAuthProvider implements LlmProvider {
       });
 
     try {
-      final response = await _httpClient.send(request);
+      final response = await _sendResponsesWithTransientRetry(
+        headers: headers,
+        body: requestBody,
+      );
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final body = await response.stream.bytesToString();
-        throw LlmException(_responseFailure(response.statusCode, body));
+        throw LlmException(
+          _responseFailure(response.statusCode, response.body),
+        );
       }
-      final body = await response.stream.bytesToString();
-      final text = _extractResponseText(body);
+      final text = _extractResponseText(response.body);
       if (text.trim().isEmpty) {
         throw const LlmException('ChatGPT 응답에서 생성된 텍스트를 찾지 못했습니다.');
       }
@@ -384,7 +391,41 @@ class ChatGptOAuthProvider implements LlmProvider {
       throw LlmException('ChatGPT 서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.', error);
     } on SocketException catch (error) {
       throw LlmException('ChatGPT 서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.', error);
+    } on Object catch (error) {
+      if (!isTransientLlmNetworkError(error)) rethrow;
+      throw LlmException('ChatGPT 서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.', error);
     }
+  }
+
+  Future<http.Response> _sendResponsesWithTransientRetry({
+    required Map<String, String> headers,
+    required String body,
+  }) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final temporaryClient = attempt == 1 && _usesDefaultHttpClient
+          ? http.Client()
+          : null;
+      final client = temporaryClient ?? _httpClient;
+      try {
+        final request = http.Request('POST', _config.responsesEndpoint)
+          ..headers.addAll(headers)
+          ..body = body;
+        final streamed = await client.send(request).timeout(_requestTimeout);
+        final response = await http.Response.fromStream(streamed)
+            .timeout(_requestTimeout);
+        if (attempt == 0 && _isRetryableResponseStatus(response.statusCode)) {
+          await Future<void>.delayed(_retryDelay);
+          continue;
+        }
+        return response;
+      } on Object catch (error) {
+        if (attempt != 0 || !isTransientLlmNetworkError(error)) rethrow;
+        await Future<void>.delayed(_retryDelay);
+      } finally {
+        temporaryClient?.close();
+      }
+    }
+    throw StateError('Unreachable retry state.');
   }
 
   Future<T> _waitForCallback<T>(
@@ -609,3 +650,6 @@ class ChatGptOAuthProvider implements LlmProvider {
     };
   }
 }
+
+bool _isRetryableResponseStatus(int statusCode) =>
+    statusCode == 502 || statusCode == 503 || statusCode == 504;

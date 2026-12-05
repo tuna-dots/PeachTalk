@@ -25,6 +25,34 @@ class MemorySummarizer {
   final Set<String> _inFlight = {};
   final Map<String, Timer> _idleTimers = {};
 
+  Future<bool> summarizeVoiceTurns(
+    String studentId,
+    List<LlmPromptMessage> turns,
+  ) async {
+    if (turns.isEmpty || _inFlight.contains(studentId)) return false;
+    _inFlight.add(studentId);
+    try {
+      final provider = llmProviderReader();
+      if (!await provider.isConfigured()) return false;
+      final memory = await repository.watchStudentMemory(studentId).first;
+      final result = await provider.summarizeMemory(
+        MemorySummaryRequest(
+          currentMemoryText: memory?.memoryText ?? '',
+          unsummarizedMessages: turns,
+        ),
+      );
+      await repository.updateStudentMemory(
+        studentId: studentId,
+        memoryText: normalizeMemoryText(result),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _inFlight.remove(studentId);
+    }
+  }
+
   Future<bool> summarizeIfDue(
     String studentId, {
     bool isIdleTrigger = false,

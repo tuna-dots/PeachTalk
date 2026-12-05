@@ -16,7 +16,7 @@ class MainFlutterWindow: NSWindow {
       self.title = "PeachTalk"
     }
 
-    let isChatWindow = arguments.contains("--chat") || arguments.contains("--temp-student")
+    let isChatWindow = arguments.contains("--chat") || arguments.contains("--temp-student") || arguments.contains("--group")
     let windowSize = NSSize(width: 460, height: isChatWindow ? 760 : 820)
     self.minSize = NSSize(width: 380, height: 560)
 

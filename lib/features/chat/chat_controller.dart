@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/memory_constants.dart';
 import '../../data/llm/llm_provider.dart';
+import '../../data/llm/in_character_refusal.dart';
 import '../../data/llm/prompt_assembler.dart';
+import '../../data/llm/providers/byok_llm_provider.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/drift_repository.dart';
 import '../../data/local/local_providers.dart';
@@ -162,7 +164,7 @@ final class ChatController extends Notifier<ChatUiState> {
       ref.read(latestProactiveBannerProvider.notifier).clear();
     }
     final markedRead = await _repository.markStudentMessagesRead(studentId);
-    if (markedRead > 0) {
+    if (markedRead > 0 && ref.mounted) {
       unawaited(
         ref
             .read(syncControllerProvider.notifier)
@@ -234,6 +236,17 @@ final class ChatController extends Notifier<ChatUiState> {
       _requestStudentReply(studentId);
 
   Future<void> _requestStudentReply(String studentId) async {
+    final llmProvider = ref.read(llmProviderProvider);
+    final summarizer = ref.read(memorySummarizerProvider);
+    final syncNotifier = ref.read(syncControllerProvider.notifier);
+    final notificationService = ref.read(localNotificationServiceProvider);
+    final aiSettings = ref.read(aiSettingsControllerProvider).value;
+    final notificationsEnabled =
+        ref
+            .read(proactiveSettingsControllerProvider)
+            .value
+            ?.osNotificationsEnabled ??
+        true;
     _setPersistentTyping(studentId, true);
     _setPersistentError(studentId, null);
     try {
@@ -245,12 +258,12 @@ final class ChatController extends Notifier<ChatUiState> {
         studentId,
         limit: defaultRecentMessageLimit,
       );
-      final settings = ref.read(aiSettingsControllerProvider).value;
-      final includeFanonMemes = settings?.includeFanonMemes ?? false;
-      final showChoices = settings?.showQuickReplyChoices ?? true;
-      final result = await ref
-          .read(llmProviderProvider)
-          .generateReply(
+      final includeFanonMemes = aiSettings?.includeFanonMemes ?? false;
+      final showChoices = aiSettings?.showQuickReplyChoices ?? true;
+      final result = await _withInCharacterRefusal(
+        student,
+        () => _generateWithTransientRetry(
+          llmProvider,
             LlmPromptPayload(
               systemPrompt: student.systemPrompt,
               typingStyle: student.typingStyle,
@@ -269,7 +282,8 @@ final class ChatController extends Notifier<ChatUiState> {
                     : recentMessages.last.createdAt.toLocal(),
               ),
             ),
-          );
+          ),
+      );
       final bubbles = result.messages
           .map((message) => message.trim())
           .where((message) => message.isNotEmpty)
@@ -290,7 +304,9 @@ final class ChatController extends Notifier<ChatUiState> {
                 index == bubbles.length - 1 && showChoices && choices.isNotEmpty
                 ? jsonEncode(choices)
                 : null,
-            isRead: ref.read(activeChatStudentIdProvider) == studentId,
+            isRead:
+                ref.mounted &&
+                ref.read(activeChatStudentIdProvider) == studentId,
           ),
         );
       }
@@ -302,20 +318,46 @@ final class ChatController extends Notifier<ChatUiState> {
           moodNote: moodUpdate.note,
         );
       }
-      final summarizer = ref.read(memorySummarizerProvider);
       unawaited(summarizer.summarizeIfDue(studentId));
       summarizer.scheduleIdleCheck(studentId);
-      unawaited(
-        ref
-            .read(syncControllerProvider.notifier)
-            .syncInBackgroundIfAuthenticated(),
-      );
-    } catch (_) {
+      unawaited(syncNotifier.syncInBackgroundIfAuthenticated());
+
+      final roomIsActive =
+          ref.mounted &&
+          ref.read(activeChatStudentIdProvider) == studentId;
+      if (!roomIsActive && bubbles.isNotEmpty && notificationsEnabled) {
+        unawaited(
+          notificationService.showMessageNotification(
+            title: student.name,
+            body: bubbles.last,
+            studentId: studentId,
+          ),
+        );
+      }
+    } on Object catch (error) {
       if (ref.mounted) {
-        _setPersistentError(studentId, '답장을 불러오지 못했습니다. 다시 시도해 주세요.');
+        _setPersistentError(
+          studentId,
+          error is LlmException
+              ? error.message
+              : '답장을 불러오지 못했습니다. 다시 시도해 주세요.',
+        );
       }
     } finally {
       if (ref.mounted) _setPersistentTyping(studentId, false);
+    }
+  }
+
+  Future<LlmReplyResult> _generateWithTransientRetry(
+    LlmProvider provider,
+    LlmPromptPayload payload,
+  ) async {
+    try {
+      return await provider.generateReply(payload);
+    } on Object catch (error) {
+      if (!isTransientLlmNetworkError(error)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      return provider.generateReply(payload);
     }
   }
 
@@ -360,21 +402,28 @@ final class ChatController extends Notifier<ChatUiState> {
   Future<void> _requestTemporaryReply(String sessionId) async {
     final initialSession = state.temporarySessionById(sessionId);
     if (initialSession == null) return;
+    final llmProvider = ref.read(llmProviderProvider);
+    final showChoices =
+        ref.read(aiSettingsControllerProvider).value?.showQuickReplyChoices ??
+        true;
     _setTemporaryTyping(sessionId, true);
     _setTemporaryError(sessionId, null);
     try {
       final student = await _repository
           .watchStudent(initialSession.studentId)
           .first;
+      if (!ref.mounted) return;
       if (student == null || state.temporarySessionById(sessionId) == null) {
         return;
       }
       final teacher = await _repository.getTeacherProfile();
+      if (!ref.mounted) return;
       final currentSession = state.temporarySessionById(sessionId);
       if (currentSession == null) return;
-      final result = await ref
-          .read(llmProviderProvider)
-          .generateReply(
+      final result = await _withInCharacterRefusal(
+        student,
+        () => _generateWithTransientRetry(
+          llmProvider,
             LlmPromptPayload(
               systemPrompt: student.systemPrompt,
               typingStyle: student.typingStyle,
@@ -393,7 +442,9 @@ final class ChatController extends Notifier<ChatUiState> {
                     : currentSession.messages.last.createdAt.toLocal(),
               ),
             ),
-          );
+          ),
+      );
+      if (!ref.mounted) return;
       final bubbles = result.messages
           .map((message) => message.trim())
           .where((message) => message.isNotEmpty)
@@ -403,11 +454,9 @@ final class ChatController extends Notifier<ChatUiState> {
           .where((choice) => choice.isNotEmpty)
           .take(2)
           .toList(growable: false);
-      final showChoices =
-          ref.read(aiSettingsControllerProvider).value?.showQuickReplyChoices ??
-          true;
       for (var index = 0; index < bubbles.length; index++) {
         await Future<void>.delayed(_delayCalculator(bubbles[index], index));
+        if (!ref.mounted) return;
         final session = state.temporarySessionById(sessionId);
         if (session == null) return;
         final createdAt = DateTime.now().toUtc();
@@ -435,6 +484,23 @@ final class ChatController extends Notifier<ChatUiState> {
         _setTemporaryTyping(sessionId, false);
       }
     }
+  }
+
+  Future<LlmReplyResult> _withInCharacterRefusal(
+    Student student,
+    Future<LlmReplyResult> Function() generate,
+  ) async {
+    late final LlmReplyResult result;
+    try {
+      result = await generate();
+    } on Object catch (error) {
+      if (isSafetyBlockError(error)) return buildInCharacterChatRefusal(student);
+      rethrow;
+    }
+    if (result.messages.any(isRoboticAiRefusalText)) {
+      return buildInCharacterChatRefusal(student);
+    }
+    return result;
   }
 
   void clearTemporarySessionMessages(String tempSessionId) {

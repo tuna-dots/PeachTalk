@@ -1,5 +1,6 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter_windows.h>
 #include <windows.h>
 
 #include <algorithm>
@@ -41,6 +42,14 @@ bool HasArgument(const std::vector<std::string>& arguments,
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  PROCESS_POWER_THROTTLING_STATE throttling{};
+  throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+  throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+  throttling.StateMask = 0;
+  static_cast<void>(::SetProcessInformation(
+      ::GetCurrentProcess(), ProcessPowerThrottling, &throttling,
+      sizeof(throttling)));
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -59,13 +68,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool is_chat = HasArgument(command_line_arguments, "--chat");
   const bool is_temp_chat =
       HasArgument(command_line_arguments, "--temp-student");
-  const std::string student_id =
+  const bool is_group = HasArgument(command_line_arguments, "--group");
+  const bool is_secondary = is_chat || is_temp_chat || is_group;
+  const std::string window_id =
       is_chat ? ArgumentValue(command_line_arguments, "--chat")
-              : ArgumentValue(command_line_arguments, "--temp-student");
+              : is_temp_chat
+                    ? ArgumentValue(command_line_arguments, "--temp-student")
+                    : ArgumentValue(command_line_arguments, "--group");
   const std::wstring supplied_title =
       Utf8ToWide(ArgumentValue(command_line_arguments, "--title"));
   const std::wstring window_title =
-      (is_chat || is_temp_chat) && !supplied_title.empty()
+      is_secondary && !supplied_title.empty()
           ? supplied_title + L" - PeachTalk"
           : L"PeachTalk";
 
@@ -74,7 +87,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                                   window_title.c_str());
     if (existing != nullptr) {
       ::ShowWindow(existing, SW_RESTORE);
+      ::SetWindowPos(existing, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+      ::SetWindowPos(existing, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
       ::SetForegroundWindow(existing);
+      ::BringWindowToTop(existing);
       ::CoUninitialize();
       return EXIT_SUCCESS;
     }
@@ -83,39 +101,61 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(60, 60);
-  Win32Window::Size size(460, 840);
-  if (is_chat || is_temp_chat) {
-    size = Win32Window::Size(460, 760);
-    RECT main_rect{};
-    HWND main_window =
-        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"PeachTalk");
-    const int cascade =
-        static_cast<int>((std::hash<std::string>{}(student_id) % 5) * 28);
-    int x = 60 + cascade;
-    int y = 60 + cascade;
-    if (main_window != nullptr && ::GetWindowRect(main_window, &main_rect)) {
-      x = main_rect.right + 16 + cascade;
-      y = main_rect.top + cascade;
-    }
-    RECT work_area{};
-    if (::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work_area, 0)) {
-      const int min_x = static_cast<int>(work_area.left);
-      const int max_x = (std::max)(
-          min_x,
-          static_cast<int>(work_area.right) - static_cast<int>(size.width));
-      const int min_y = static_cast<int>(work_area.top);
-      const int max_y = (std::max)(
-          min_y,
-          static_cast<int>(work_area.bottom) - static_cast<int>(size.height));
-      x = std::clamp(x, min_x, max_x);
-      y = std::clamp(y, min_y, max_y);
-    }
-    origin = Win32Window::Point(x, y);
+  HWND main_window =
+      ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"PeachTalk");
+  HMONITOR monitor = main_window != nullptr
+                         ? ::MonitorFromWindow(main_window,
+                                               MONITOR_DEFAULTTONEAREST)
+                         : ::MonitorFromPoint(POINT{0, 0},
+                                              MONITOR_DEFAULTTOPRIMARY);
+  MONITORINFO monitor_info{sizeof(monitor_info)};
+  ::GetMonitorInfoW(monitor, &monitor_info);
+  const RECT work = monitor_info.rcWork;
+  const int work_width = work.right - work.left;
+  const int work_height = work.bottom - work.top;
+  const double scale =
+      static_cast<double>(FlutterDesktopGetDpiForMonitor(monitor)) / 96.0;
+  const int logical_width = 460;
+  const int logical_height = is_secondary ? 760 : 840;
+  const int max_width = (std::max)(1, work_width - 24);
+  const int max_height = (std::max)(1, work_height - 24);
+  const int min_width = (std::min)(360, max_width);
+  const int min_height = (std::min)(480, max_height);
+  const int phys_width = std::clamp(
+      static_cast<int>(logical_width * scale), min_width, max_width);
+  const int phys_height = std::clamp(
+      static_cast<int>(logical_height * scale), min_height, max_height);
+  const int cascade = is_secondary
+                          ? static_cast<int>(
+                                (std::hash<std::string>{}(window_id) % 5) * 28)
+                          : 0;
+  int phys_x = work.left + (work_width - phys_width) / 2 + cascade;
+  int phys_y = work.top + (work_height - phys_height) / 2 + cascade;
+  RECT main_rect{};
+  if (is_secondary && main_window != nullptr && !::IsZoomed(main_window) &&
+      ::GetWindowRect(main_window, &main_rect) &&
+      main_rect.right + 16 + phys_width <= work.right) {
+    phys_x = main_rect.right + 16 + cascade;
+    phys_y = main_rect.top + cascade;
   }
-  if (!window.Create(window_title, origin, size)) {
+  phys_x = std::clamp(phys_x, work.left + 8,
+                      work.right - phys_width - 8);
+  phys_y = std::clamp(phys_y, work.top + 8,
+                      work.bottom - phys_height - 8);
+
+  if (!window.Create(window_title, Win32Window::Point(40, 40),
+                     Win32Window::Size(logical_width, logical_height))) {
     ::CoUninitialize();
     return EXIT_FAILURE;
+  }
+  HWND hwnd = window.GetHandle();
+  if (hwnd != nullptr) {
+    ::SetWindowPos(hwnd, HWND_TOPMOST, phys_x, phys_y, phys_width, phys_height,
+                   SWP_SHOWWINDOW);
+    ::SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    ::SetForegroundWindow(hwnd);
+    ::BringWindowToTop(hwnd);
   }
   window.SetQuitOnClose(true);
 

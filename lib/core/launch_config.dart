@@ -2,11 +2,13 @@ final class PeachTalkLaunchConfig {
   const PeachTalkLaunchConfig({
     this.chatStudentId,
     this.tempStudentId,
+    this.groupChatId,
     this.windowTitle,
   });
 
   final String? chatStudentId;
   final String? tempStudentId;
+  final String? groupChatId;
   final String? windowTitle;
 
   factory PeachTalkLaunchConfig.parse(List<String> args) {
@@ -20,6 +22,7 @@ final class PeachTalkLaunchConfig {
     return PeachTalkLaunchConfig(
       chatStudentId: valueAfter('--chat'),
       tempStudentId: valueAfter('--temp-student'),
+      groupChatId: valueAfter('--group'),
       windowTitle: valueAfter('--title'),
     );
   }

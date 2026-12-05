@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/utils/id_generator.dart';
+import '../voice/voice_settings.dart';
 
 abstract interface class SecureKeyValueStore {
   Future<String?> read(String key);
@@ -227,6 +228,7 @@ final class SecureCredentialStore {
   static const _localCliConfigKey = 'peachtalk_local_cli_config_v1';
   static const _showQuickReplyChoicesKey = 'peachtalk_show_quick_reply_choices';
   static const _includeFanonMemesKey = 'peachtalk_include_fanon_memes';
+  static const _voiceSettingsKey = 'peachtalk_voice_call_settings_v1';
 
   final SecureKeyValueStore _store;
   final IdGenerator _idGenerator;
@@ -337,6 +339,25 @@ final class SecureCredentialStore {
 
   Future<void> saveLocalCliConfig(LocalCliConfig config) =>
       _store.write(_localCliConfigKey, jsonEncode(config.toJson()));
+
+  Future<VoiceCallSettings> loadVoiceSettings() async {
+    final encoded = await _store.read(_voiceSettingsKey);
+    if (encoded == null || encoded.trim().isEmpty) {
+      return const VoiceCallSettings();
+    }
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map) return const VoiceCallSettings();
+      return VoiceCallSettings.fromJson(
+        decoded.map((key, value) => MapEntry(key.toString(), value)),
+      );
+    } catch (_) {
+      return const VoiceCallSettings();
+    }
+  }
+
+  Future<void> saveVoiceSettings(VoiceCallSettings settings) =>
+      _store.write(_voiceSettingsKey, jsonEncode(settings.toJson()));
 
   LocalCliConfig _decodeLocalCliConfig(String? encoded) {
     if (encoded == null || encoded.trim().isEmpty) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,7 @@ void main() {
     })
   >
   createHarness(
-    FakeLlmProvider llm, {
+    LlmProvider llm, {
     required BubbleDelayCalculator delayCalculator,
   }) async {
     final database = AppDatabase.inMemory();
@@ -136,6 +137,32 @@ void main() {
       expect(summary.unreadCount, greaterThan(0));
     },
   );
+
+  test('closing the room mid-reply persists the reply as unread', () async {
+    final completer = Completer<LlmReplyResult>();
+    final llm = DeferredLlmProvider(completer.future);
+    final harness = await createHarness(
+      llm,
+      delayCalculator: (_, _) => Duration.zero,
+    );
+    final controller = harness.container.read(
+      chatControllerProvider.notifier,
+    );
+    await controller.openRoom(studentId);
+
+    final sendFuture = controller.sendTeacherMessage(studentId, '안녕');
+    await llm.requestStarted.future;
+    controller.closeRoom(studentId);
+    completer.complete(const LlmReplyResult(messages: ['늦게 도착한 답장']));
+
+    await expectLater(sendFuture, completes);
+    final messages = await harness.repository.watchMessages(studentId).first;
+    final reply = messages.singleWhere(
+      (message) => message.sender == MessageSender.student.name,
+    );
+    expect(reply.content, '늦게 도착한 답장');
+    expect(reply.isRead, isFalse);
+  });
 
   test(
     'forwards teacher introduction and student memory to the prompt',
@@ -283,6 +310,32 @@ final class FakeLlmProvider implements LlmProvider {
   Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async {
     capturedPayload = payload;
     return result;
+  }
+
+  @override
+  Future<String> summarizeMemory(MemorySummaryRequest request) async =>
+      request.currentMemoryText;
+}
+
+final class DeferredLlmProvider implements LlmProvider {
+  DeferredLlmProvider(this.reply);
+
+  final Future<LlmReplyResult> reply;
+  final Completer<void> requestStarted = Completer<void>();
+
+  @override
+  String get id => 'deferred-fake';
+
+  @override
+  String get displayName => 'Deferred Fake';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Future<LlmReplyResult> generateReply(LlmPromptPayload payload) {
+    if (!requestStarted.isCompleted) requestStarted.complete();
+    return reply;
   }
 
   @override

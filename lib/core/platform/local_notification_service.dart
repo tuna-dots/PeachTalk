@@ -127,6 +127,16 @@ New-ItemProperty -Path \$appIdPath -Name 'DisplayName' -Value 'PeachTalk' -Prope
     }
   }
 
+  Future<void> showMessageNotification({
+    required String title,
+    required String body,
+    required String studentId,
+  }) => showProactiveNotification(
+    title: title,
+    body: body,
+    studentId: studentId,
+  );
+
   Future<void> cancelNotification(String studentId) async {
     if (_isFlutterTest || !Platform.isAndroid) return;
     try {

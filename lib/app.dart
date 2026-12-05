@@ -7,6 +7,8 @@ import 'data/local/local_providers.dart';
 import 'data/sync/sync_providers.dart';
 import 'features/chat/chat_providers.dart';
 import 'features/chat/chat_room_screen.dart';
+import 'features/groups/group_chat_providers.dart';
+import 'features/groups/group_chat_room_screen.dart';
 import 'features/settings/settings_providers.dart';
 import 'features/students/student_list_screen.dart';
 
@@ -29,6 +31,8 @@ class PeachTalkApp extends StatelessWidget {
           _StandaloneChatWindowShell(studentId: studentId),
         PeachTalkLaunchConfig(tempStudentId: final studentId?) =>
           _StandaloneTempChatWindowShell(studentId: studentId),
+        PeachTalkLaunchConfig(groupChatId: final groupId?) =>
+          _StandaloneGroupChatWindowShell(groupId: groupId),
         _ => const StudentListScreen(),
       },
     );
@@ -46,6 +50,21 @@ class _StandaloneChatWindowShell extends ConsumerWidget {
     ref.watch(syncControllerProvider);
     ref.watch(crossWindowDbRefreshProvider);
     return ChatRoomScreen(studentId: studentId, standaloneWindow: true);
+  }
+}
+
+class _StandaloneGroupChatWindowShell extends ConsumerWidget {
+  const _StandaloneGroupChatWindowShell({required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(aiSettingsControllerProvider);
+    ref.watch(syncControllerProvider);
+    ref.watch(crossWindowDbRefreshProvider);
+    ref.watch(groupChatStoreProvider);
+    return GroupChatRoomScreen(groupId: groupId, standaloneWindow: true);
   }
 }
 

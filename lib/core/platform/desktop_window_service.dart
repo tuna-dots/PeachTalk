@@ -29,7 +29,14 @@ abstract final class DesktopWindowService {
     ]);
   }
 
-  static Future<void> _openWindow(List<String> arguments) async {
+  static Future<bool> openGroupWindow(
+    String groupId, {
+    required String title,
+  }) async {
+    return _openWindow(['--group', groupId, '--title', title]);
+  }
+
+  static Future<bool> _openWindow(List<String> arguments) async {
     if (Platform.isMacOS) {
       final appBundlePath = _macOSAppBundlePath(Platform.resolvedExecutable);
       if (appBundlePath != null) {
@@ -38,7 +45,7 @@ abstract final class DesktopWindowService {
           ['-n', appBundlePath, '--args', ...arguments],
           mode: ProcessStartMode.detached,
         );
-        return;
+        return true;
       }
     }
 
@@ -47,6 +54,7 @@ abstract final class DesktopWindowService {
       arguments,
       mode: ProcessStartMode.detached,
     );
+    return true;
   }
 
   static String? _macOSAppBundlePath(String executablePath) {

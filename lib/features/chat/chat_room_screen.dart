@@ -16,6 +16,9 @@ import '../settings/settings_providers.dart';
 import 'chat_controller.dart';
 import 'chat_providers.dart';
 import 'sticker_catalog.dart';
+import '../voice/voice_call_screen.dart';
+import '../voice/voice_feature_flag.dart';
+import '../voice/voice_providers.dart';
 
 class ChatRoomScreen extends ConsumerStatefulWidget {
   const ChatRoomScreen({
@@ -47,6 +50,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   int _lastMessageCount = 0;
   bool _wasTyping = false;
   int _lastChoiceCount = 0;
+  String? _lastSpokenMessageId;
+  bool _wasAutoVoiceEnabled = false;
 
   @override
   void initState() {
@@ -119,6 +124,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   }
 
   void _sendContent(String content) {
+    if (isVoiceCallAvailable) {
+      unawaited(ref.read(chatAutoVoicePlayerProvider).stop());
+    }
     if (widget.isTemporary) {
       ref
           .read(chatControllerProvider.notifier)
@@ -365,6 +373,32 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final messages = widget.isTemporary
         ? temporarySession?.messages ?? const <Message>[]
         : messagesAsync.value ?? const <Message>[];
+    final autoVoiceEnabled = isVoiceCallAvailable &&
+        !widget.isTemporary &&
+        ref.watch(chatAutoVoiceStudentIdsProvider).contains(widget.studentId);
+    final latestStudentMessage = messages.reversed
+        .where((message) => message.sender == 'student')
+        .firstOrNull;
+    if (autoVoiceEnabled && !_wasAutoVoiceEnabled) {
+      _lastSpokenMessageId = latestStudentMessage?.id;
+    } else if (autoVoiceEnabled &&
+        student != null &&
+        latestStudentMessage != null &&
+        latestStudentMessage.id != _lastSpokenMessageId) {
+      _lastSpokenMessageId = latestStudentMessage.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !ref.read(chatAutoVoiceStudentIdsProvider).contains(student.id)) {
+          return;
+        }
+        unawaited(
+          ref
+              .read(chatAutoVoicePlayerProvider)
+              .speakReply(student, latestStudentMessage.content),
+        );
+      });
+    }
+    _wasAutoVoiceEnabled = autoVoiceEnabled;
     final activeChoices =
         (showQuickReplyChoices &&
             !isTyping &&
@@ -495,6 +529,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           controller: _textController,
           focusNode: _inputFocusNode,
           onSelectChoice: (choice) {
+            if (isVoiceCallAvailable) {
+              unawaited(ref.read(chatAutoVoicePlayerProvider).stop());
+            }
             if (widget.isTemporary) {
               ref
                   .read(chatControllerProvider.notifier)
@@ -606,6 +643,41 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           ),
         ),
         actions: [
+          if (isVoiceCallAvailable && !widget.isTemporary && student != null) ...[
+            IconButton(
+              tooltip: autoVoiceEnabled ? '자동 음성 끄기' : '자동 음성 켜기',
+              onPressed: () {
+                final enable = !autoVoiceEnabled;
+                if (enable) {
+                  _lastSpokenMessageId = latestStudentMessage?.id;
+                } else {
+                  unawaited(ref.read(chatAutoVoicePlayerProvider).stop());
+                }
+                ref
+                    .read(chatAutoVoiceStudentIdsProvider.notifier)
+                    .setEnabled(student.id, enable);
+              },
+              icon: Icon(
+                autoVoiceEnabled
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                color: Colors.white,
+              ),
+            ),
+            IconButton(
+              tooltip: '실시간 음성 통화',
+              onPressed: () async {
+                await ref.read(chatAutoVoicePlayerProvider).stop();
+                if (!context.mounted) return;
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VoiceCallScreen(student: student),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.call_rounded, color: Colors.white),
+            ),
+          ],
           if (!widget.isTemporary && student != null)
             IconButton(
               tooltip: student.isPinned ? '상단 고정 해제' : '상단 고정',

@@ -5,13 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/peachtalk_theme.dart';
 import '../../core/platform/desktop_window_service.dart';
+import '../../data/local/app_database.dart';
 import '../../data/local/local_providers.dart';
+import '../../data/local/group_chat_store.dart';
 import '../../data/local/models/local_models.dart';
 import '../../data/sync/sync_providers.dart';
 import '../chat/chat_controller.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_room_screen.dart';
 import '../chat/sticker_catalog.dart';
+import '../groups/create_group_dialog.dart';
+import '../groups/group_chat_providers.dart';
+import '../groups/group_chat_room_screen.dart';
 import '../proactive/proactive_providers.dart';
 import '../settings/ai_settings_screen.dart';
 import '../settings/settings_providers.dart';
@@ -19,7 +24,7 @@ import 'student_profile_sheet.dart';
 import 'teacher_profile_sheet.dart';
 import 'widgets/student_avatar.dart';
 
-enum _StudentListTab { all, activeChats, unread, temporary }
+enum _StudentListTab { all, activeChats, groups, unread, temporary }
 
 const _schoolFilterOptions = [
   '전체',
@@ -84,6 +89,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
   String _selectedSchool = '전체';
   String? _selectedStudentId;
   String? _selectedTempSessionId;
+  String? _selectedGroupId;
 
   @override
   void initState() {
@@ -127,6 +133,13 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
     ref.watch(proactiveTickerProvider);
     final proactiveBanner = ref.watch(latestProactiveBannerProvider);
     final summariesAsync = ref.watch(studentSummariesProvider);
+    ref.watch(groupChatStoreProvider);
+    final groupRoomsAsync = ref.watch(groupChatRoomsProvider);
+    final groupRooms = groupRoomsAsync.value ?? const <GroupChatRoom>[];
+    final totalGroupUnread = groupRooms.fold<int>(
+      0,
+      (sum, room) => sum + room.unreadCount,
+    );
     final chatState = ref.watch(chatControllerProvider);
     final tempSessions = chatState.temporarySessions;
     final teacherProfileAsync = ref.watch(teacherProfileProvider);
@@ -253,8 +266,12 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
             tempSessions,
             (session) => session.id == _selectedTempSessionId,
           );
+          final effectiveSelectedGroup = _firstWhereOrNull(
+            groupRooms,
+            (room) => room.id == _selectedGroupId,
+          );
 
-          final listPane = Column(
+          final studentListPane = Column(
             children: [
               if (_activeTab == _StudentListTab.temporary)
                 _TemporaryChatHeader(
@@ -496,6 +513,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                             _StudentListTab.unread => '읽지 않은 메시지가 없습니다.',
                             _StudentListTab.activeChats => '진행 중인 대화가 없습니다.',
                             _StudentListTab.all => '조건에 맞는 학생이 없습니다.',
+                            _StudentListTab.groups => '단톡방이 없습니다.',
                             _StudentListTab.temporary => '열린 임시 채팅이 없습니다.',
                           },
                           style: const TextStyle(
@@ -563,12 +581,21 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
               ),
             ],
           );
+          final listPane = _activeTab == _StudentListTab.groups
+              ? _GroupChatListPane(
+                  roomsAsync: groupRoomsAsync,
+                  summaries: allSummaries,
+                  onCreate: () => _createGroupChat(context, isWide),
+                  onOpen: (room) => _openGroupChat(context, room, isWide),
+                )
+              : studentListPane;
 
           return Row(
             children: [
               _MomoTalkRail(
                 activeTab: _activeTab,
                 totalUnread: totalUnread,
+                totalGroupUnread: totalGroupUnread,
                 temporarySessionCount: tempSessions.length,
                 onSelectTab: (tab) => setState(() => _activeTab = tab),
                 onTapTeacherProfile: () => showTeacherProfileSheet(context),
@@ -589,7 +616,14 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                 ),
                 Expanded(
                   child:
-                      _activeTab == _StudentListTab.temporary &&
+                      _activeTab == _StudentListTab.groups &&
+                          effectiveSelectedGroup != null
+                      ? GroupChatRoomScreen(
+                          key: ValueKey('group-${effectiveSelectedGroup.id}'),
+                          groupId: effectiveSelectedGroup.id,
+                          embedded: true,
+                        )
+                      : _activeTab == _StudentListTab.temporary &&
                           effectiveSelectedTempSession != null
                       ? ChatRoomScreen(
                           key: ValueKey(
@@ -602,6 +636,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
                               setState(() => _selectedTempSessionId = null),
                         )
                       : _activeTab != _StudentListTab.temporary &&
+                            _activeTab != _StudentListTab.groups &&
                             effectiveSelectedId != null
                       ? ChatRoomScreen(
                           key: ValueKey(effectiveSelectedId),
@@ -615,6 +650,40 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
             ],
           );
         },
+      ),
+    );
+  }
+
+  Future<void> _createGroupChat(BuildContext context, bool isWide) async {
+    final room = await showCreateGroupChatDialog(context, ref);
+    if (room == null || !mounted || !context.mounted) return;
+    await _openGroupChat(context, room, isWide);
+  }
+
+  Future<void> _openGroupChat(
+    BuildContext context,
+    GroupChatRoom room,
+    bool isWide,
+  ) async {
+    if (DesktopWindowService.supportsSeparateChatWindows) {
+      try {
+        final opened = await DesktopWindowService.openGroupWindow(
+          room.id,
+          title: room.title,
+        );
+        if (opened) return;
+      } on Object {
+        // Fall through to the in-app route when a desktop window cannot open.
+      }
+    }
+    if (!mounted || !context.mounted) return;
+    if (isWide) {
+      setState(() => _selectedGroupId = room.id);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GroupChatRoomScreen(groupId: room.id),
       ),
     );
   }
@@ -654,6 +723,293 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
       );
     }
   }
+}
+
+class _GroupChatListPane extends ConsumerWidget {
+  const _GroupChatListPane({
+    required this.roomsAsync,
+    required this.summaries,
+    required this.onCreate,
+    required this.onOpen,
+  });
+
+  final AsyncValue<List<GroupChatRoom>> roomsAsync;
+  final List<StudentSummary> summaries;
+  final VoidCallback onCreate;
+  final ValueChanged<GroupChatRoom> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final students = {
+      for (final summary in summaries) summary.student.id: summary.student,
+    };
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          color: PeachTalkColors.pinkSoft,
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '단톡방',
+                  style: TextStyle(
+                    color: PeachTalkColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: onCreate,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('새 단톡방 만들기'),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: roomsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => const Center(child: Text('단톡방을 불러오지 못했습니다.')),
+            data: (rooms) {
+              if (rooms.isEmpty) {
+                return Center(
+                  child: Card(
+                    margin: const EdgeInsets.all(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.groups_outlined,
+                            size: 52,
+                            color: PeachTalkColors.pinkPrimary,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            '동아리 또는 원하는 멤버로 단톡방을 만들 수 있습니다.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: PeachTalkColors.textSecondary),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: onCreate,
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('동아리 / 멤버로 단톡방 만들기'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return ListView.separated(
+                itemCount: rooms.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, indent: 82, endIndent: 8),
+                itemBuilder: (_, index) => _GroupChatRow(
+                  room: rooms[index],
+                  members: rooms[index]
+                      .memberStudentIds
+                      .map((id) => students[id])
+                      .whereType<Student>()
+                      .toList(growable: false),
+                  onTap: () => onOpen(rooms[index]),
+                  onAction: (action) async {
+                    final store = ref.read(groupChatStoreProvider);
+                    switch (action) {
+                      case _GroupRoomAction.pin:
+                        await store.togglePinned(rooms[index].id);
+                      case _GroupRoomAction.edit:
+                        if (context.mounted) {
+                          await showEditGroupRoomDialog(context, ref, rooms[index]);
+                        }
+                      case _GroupRoomAction.delete:
+                        await store.deleteRoom(rooms[index].id);
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _GroupRoomAction { pin, edit, delete }
+
+class _GroupChatRow extends StatelessWidget {
+  const _GroupChatRow({
+    required this.room,
+    required this.members,
+    required this.onTap,
+    required this.onAction,
+  });
+
+  final GroupChatRoom room;
+  final List<Student> members;
+  final VoidCallback onTap;
+  final ValueChanged<_GroupRoomAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final rawPreview = room.lastMessagePreview?.trim() ?? '';
+    final preview = rawPreview.isEmpty
+        ? '대화를 시작해 보세요.'
+        : '${room.lastMessageSenderName ?? ''}: ${formatMessagePreview(rawPreview)}'
+              .replaceFirst(RegExp(r'^:\s*'), '');
+    return Material(
+      color: PeachTalkColors.surfaceWhite,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 11, 4, 11),
+          child: Row(
+            children: [
+              _GroupAvatarCollage(members: members),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            room.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        if (room.isPinned) ...[
+                          const SizedBox(width: 5),
+                          const Icon(Icons.push_pin_rounded, size: 14),
+                        ],
+                        const SizedBox(width: 7),
+                        Text(
+                          room.clubLabel.trim().isNotEmpty
+                              ? room.clubLabel
+                              : '${room.memberStudentIds.length}명',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: PeachTalkColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: PeachTalkColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        if (room.lastMessageAtUtc != null) ...[
+                          const SizedBox(width: 7),
+                          Text(
+                            _formatGroupRelativeTime(room.lastMessageAtUtc!),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: PeachTalkColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                        if (room.unreadCount > 0) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              room.unreadCount > 99 ? '99+' : '${room.unreadCount}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<_GroupRoomAction>(
+                tooltip: '단톡방 메뉴',
+                onSelected: onAction,
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: _GroupRoomAction.pin,
+                    child: Text(room.isPinned ? '상단 고정 해제' : '상단 고정'),
+                  ),
+                  const PopupMenuItem(
+                    value: _GroupRoomAction.edit,
+                    child: Text('방 이름·멤버 편집'),
+                  ),
+                  const PopupMenuItem(
+                    value: _GroupRoomAction.delete,
+                    child: Text('단톡방 삭제'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupAvatarCollage extends StatelessWidget {
+  const _GroupAvatarCollage({required this.members});
+  final List<Student> members;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 58,
+    height: 50,
+    child: Stack(
+      children: [
+        for (var i = 0; i < members.take(4).length; i++)
+          Positioned(
+            left: (i % 2) * 22,
+            top: (i ~/ 2) * 21,
+            child: StudentAvatar(
+              name: members[i].name,
+              avatarPath: members[i].avatarPath,
+              radius: 14,
+            ),
+          ),
+        if (members.isEmpty)
+          const Positioned.fill(child: Icon(Icons.groups_rounded, size: 38)),
+      ],
+    ),
+  );
+}
+
+String _formatGroupRelativeTime(DateTime utc) {
+  final difference = DateTime.now().difference(utc.toLocal());
+  if (difference.inMinutes < 1) return '방금';
+  if (difference.inHours < 1) return '${difference.inMinutes}분 전';
+  if (difference.inDays < 1) return '${difference.inHours}시간 전';
+  if (difference.inDays < 7) return '${difference.inDays}일 전';
+  return _formatKoreanTime(utc);
 }
 
 class _TemporaryChatHeader extends StatelessWidget {
@@ -979,6 +1335,7 @@ class _MomoTalkRail extends StatelessWidget {
   const _MomoTalkRail({
     required this.activeTab,
     required this.totalUnread,
+    required this.totalGroupUnread,
     required this.temporarySessionCount,
     required this.onSelectTab,
     required this.onTapTeacherProfile,
@@ -987,6 +1344,7 @@ class _MomoTalkRail extends StatelessWidget {
 
   final _StudentListTab activeTab;
   final int totalUnread;
+  final int totalGroupUnread;
   final int temporarySessionCount;
   final ValueChanged<_StudentListTab> onSelectTab;
   final VoidCallback onTapTeacherProfile;
@@ -1001,10 +1359,18 @@ class _MomoTalkRail extends StatelessWidget {
         children: [
           const SizedBox(height: 8),
           _RailButton(
-            icon: Icons.groups_rounded,
+            icon: Icons.people_alt_rounded,
             tooltip: '전체 학생',
             selected: activeTab == _StudentListTab.all,
             onTap: () => onSelectTab(_StudentListTab.all),
+          ),
+          const SizedBox(height: 6),
+          _RailButton(
+            icon: Icons.groups_rounded,
+            tooltip: '단톡방',
+            selected: activeTab == _StudentListTab.groups,
+            badgeCount: totalGroupUnread,
+            onTap: () => onSelectTab(_StudentListTab.groups),
           ),
           const SizedBox(height: 6),
           _RailButton(

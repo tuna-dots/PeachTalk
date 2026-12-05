@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,11 +26,16 @@ class ByokLlmProvider implements LlmProvider {
     PromptAssembler? promptAssembler,
     http.Client? httpClient,
   }) : _promptAssembler = promptAssembler ?? PromptAssembler(),
-       _httpClient = httpClient ?? http.Client();
+       _httpClient = httpClient ?? http.Client(),
+       _usesDefaultHttpClient = httpClient == null;
 
   final SecureCredentialStore credentialStore;
   final PromptAssembler _promptAssembler;
   final http.Client _httpClient;
+  final bool _usesDefaultHttpClient;
+
+  static const _requestTimeout = Duration(seconds: 90);
+  static const _retryDelay = Duration(milliseconds: 350);
 
   @override
   String get id => 'byok';
@@ -110,6 +116,9 @@ class ByokLlmProvider implements LlmProvider {
       throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
     } on SocketException catch (error) {
       throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
+    } on Object catch (error) {
+      if (!isTransientLlmNetworkError(error)) rethrow;
+      throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
     }
   }
 
@@ -154,7 +163,7 @@ class ByokLlmProvider implements LlmProvider {
     }
 
     try {
-      final response = await _httpClient.post(
+      final response = await _postWithTransientRetry(
         _chatCompletionsUri(config.baseUrl),
         headers: headers,
         body: jsonEncode({
@@ -180,6 +189,9 @@ class ByokLlmProvider implements LlmProvider {
       throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
     } on SocketException catch (error) {
       throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
+    } on Object catch (error) {
+      if (!isTransientLlmNetworkError(error)) rethrow;
+      throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
     }
   }
 
@@ -191,7 +203,7 @@ class ByokLlmProvider implements LlmProvider {
   }) async {
     final normalized = _anthropicMessages(messages, userPrompt);
     try {
-      final response = await _httpClient.post(
+      final response = await _postWithTransientRetry(
         _anthropicMessagesUri(config.baseUrl),
         headers: {
           HttpHeaders.contentTypeHeader: 'application/json',
@@ -224,6 +236,35 @@ class ByokLlmProvider implements LlmProvider {
     } on SocketException catch (error) {
       throw LlmException('엔드포인트에 연결하지 못했습니다. 주소와 네트워크를 확인해 주세요.', error);
     }
+  }
+
+  Future<http.Response> _postWithTransientRetry(
+    Uri uri, {
+    required Map<String, String> headers,
+    required String body,
+  }) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final temporaryClient = attempt == 1 && _usesDefaultHttpClient
+          ? http.Client()
+          : null;
+      final client = temporaryClient ?? _httpClient;
+      try {
+        final response = await client
+            .post(uri, headers: headers, body: body)
+            .timeout(_requestTimeout);
+        if (attempt == 0 && _isRetryableStatus(response.statusCode)) {
+          await Future<void>.delayed(_retryDelay);
+          continue;
+        }
+        return response;
+      } on Object catch (error) {
+        if (attempt != 0 || !isTransientLlmNetworkError(error)) rethrow;
+        await Future<void>.delayed(_retryDelay);
+      } finally {
+        temporaryClient?.close();
+      }
+    }
+    throw StateError('Unreachable retry state.');
   }
 
   List<Map<String, String>> _anthropicMessages(
@@ -353,4 +394,20 @@ class ByokLlmProvider implements LlmProvider {
 
   String _shorten(String value) =>
       value.length <= 200 ? value : '${value.substring(0, 200)}…';
+}
+
+bool _isRetryableStatus(int statusCode) =>
+    statusCode == 502 || statusCode == 503 || statusCode == 504;
+
+bool isTransientLlmNetworkError(Object error) {
+  if (error is http.ClientException ||
+      error is SocketException ||
+      error is HandshakeException ||
+      error is HttpException ||
+      error is TimeoutException) {
+    return true;
+  }
+  return error is LlmException &&
+      error.cause != null &&
+      isTransientLlmNetworkError(error.cause!);
 }

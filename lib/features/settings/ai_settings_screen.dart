@@ -12,6 +12,8 @@ import '../../data/local/local_providers.dart';
 import '../../data/sync/sync_providers.dart';
 import '../proactive/proactive_models.dart';
 import '../proactive/proactive_providers.dart';
+import '../voice/voice_feature_flag.dart';
+import '../voice/voice_settings_section.dart';
 import 'settings_providers.dart';
 
 class AiSettingsScreen extends ConsumerStatefulWidget {
@@ -1147,6 +1149,10 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     ),
                     const SizedBox(height: 16),
                     _buildProactiveSettingsSection(),
+                    if (isVoiceCallAvailable) ...[
+                      const SizedBox(height: 16),
+                      const VoiceSettingsSection(),
+                    ],
                     if (configuredSyncBackend != SyncBackend.none) ...[
                       const SizedBox(height: 16),
                       _SyncSettingsSection(

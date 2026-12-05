@@ -1,0 +1,316 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'voice_settings.dart';
+
+typedef RunningProcessLocator = Future<String?> Function();
+typedef DpapiUnprotector = Future<String?> Function(String base64Ciphertext);
+
+final class ResolvedVoicePack {
+  const ResolvedVoicePack({
+    required this.path,
+    required this.language,
+    required this.packKey,
+    required this.displayName,
+  });
+
+  final String path;
+  final VoiceLanguage language;
+  final String packKey;
+  final String displayName;
+}
+
+final class DotsVoiceDiscoveryResult {
+  const DotsVoiceDiscoveryResult({
+    required this.relayDirPath,
+    required this.dotsVoiceDir,
+    required this.voicePackDirs,
+    required this.dotsSettingsPath,
+    required this.autoFishApiKey,
+    required this.autoFishModel,
+    required this.autoGeminiApiKey,
+    required this.voiceDirections,
+    required this.pronunciations,
+    required this.jpPacks,
+    required this.krPacks,
+  });
+
+  final String relayDirPath;
+  final String dotsVoiceDir;
+  final List<String> voicePackDirs;
+  final String dotsSettingsPath;
+  final String autoFishApiKey;
+  final String autoFishModel;
+  final String autoGeminiApiKey;
+  final Map<String, String> voiceDirections;
+  final Map<String, String> pronunciations;
+  final Map<String, String> jpPacks;
+  final Map<String, String> krPacks;
+
+  ResolvedVoicePack? resolveVoicePack(
+    String studentPath,
+    VoiceLanguage preferredLanguage,
+  ) {
+    final wanted = _normalizePackKey(studentPath);
+    for (final language in <VoiceLanguage>[
+      preferredLanguage,
+      if (preferredLanguage == VoiceLanguage.jp) VoiceLanguage.kr else VoiceLanguage.jp,
+    ]) {
+      final packs = language == VoiceLanguage.jp ? jpPacks : krPacks;
+      final path = packs[wanted];
+      if (path == null) continue;
+      final stem = p.basenameWithoutExtension(path);
+      final packKey = stem.replaceFirst(RegExp(r'-(?:JP|KR)$', caseSensitive: false), '');
+      return ResolvedVoicePack(
+        path: path,
+        language: language,
+        packKey: packKey,
+        displayName: packKey,
+      );
+    }
+    return null;
+  }
+
+  String? directionFor(String packKey, VoiceLanguage language) {
+    final wanted = 'steam:$packKey:${language == VoiceLanguage.jp ? 'JP' : 'KR'}'.toLowerCase();
+    for (final entry in voiceDirections.entries) {
+      if (entry.key.toLowerCase() == wanted) return entry.value;
+    }
+    return null;
+  }
+
+  String applyPronunciations(String text) {
+    if (text.isEmpty || pronunciations.isEmpty) return text;
+    final keys = pronunciations.keys.where((key) => key.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (keys.isEmpty) return text;
+    final pattern = RegExp(keys.map(RegExp.escape).join('|'));
+    return text.replaceAllMapped(pattern, (match) => pronunciations[match.group(0)]!);
+  }
+}
+
+final class DotsVoiceBridge {
+  DotsVoiceBridge({
+    String? relayDirPath,
+    String? localAppDataDir,
+    RunningProcessLocator? runningProcessLocator,
+    DpapiUnprotector? dpapiUnprotector,
+    List<String> extraSearchRoots = const [],
+  }) : relayDirPath = relayDirPath ?? _defaultRelayDir(),
+       localAppDataDir = localAppDataDir ?? _defaultLocalAppDataDir(),
+       runningProcessLocator = runningProcessLocator ?? _noRunningProcess,
+       dpapiUnprotector = dpapiUnprotector ?? _noDpapiUnprotector,
+       extraSearchRoots = List.unmodifiable(extraSearchRoots);
+
+  final String relayDirPath;
+  final String localAppDataDir;
+  final RunningProcessLocator runningProcessLocator;
+  final DpapiUnprotector dpapiUnprotector;
+  final List<String> extraSearchRoots;
+
+  Future<DotsVoiceDiscoveryResult> discover({String customDir = ''}) async {
+    final candidates = <String>[];
+    void addCandidate(String value) {
+      if (value.trim().isNotEmpty) candidates.add(p.normalize(value));
+    }
+
+    if (customDir.trim().isNotEmpty) {
+      addCandidate(customDir);
+      addCandidate(p.join(customDir, 'steam-voices'));
+    }
+    addCandidate(p.join(relayDirPath, 'steam-voices'));
+
+    final cache = await _readJsonMap(File(p.join(relayDirPath, 'bridge.json')));
+    final cachedDirs = cache['voicePackDirs'];
+    if (cachedDirs is List) {
+      for (final value in cachedDirs.whereType<String>()) {
+        addCandidate(value);
+      }
+    }
+    final cachedDotsDir = cache['dotsVoiceDir'];
+    if (cachedDotsDir is String && cachedDotsDir.isNotEmpty) {
+      addCandidate(cachedDotsDir);
+      addCandidate(p.join(cachedDotsDir, 'steam-voices'));
+    }
+
+    addCandidate(p.join(localAppDataDir, 'DotsVoiceRelay', 'steam-voices'));
+    if (Platform.isWindows) {
+      final executable = await runningProcessLocator();
+      if (executable != null && executable.trim().isNotEmpty) {
+        addCandidate(p.join(p.dirname(executable), 'steam-voices'));
+      }
+    }
+
+    final executableDir = p.dirname(Platform.resolvedExecutable);
+    final home = _homeDir();
+    final roots = <String>{
+      p.dirname(executableDir),
+      executableDir,
+      if (home.isNotEmpty) p.join(home, 'Downloads'),
+      if (home.isNotEmpty) p.join(home, 'Desktop'),
+      if (home.isNotEmpty) p.join(home, 'Documents'),
+      ...extraSearchRoots,
+    };
+    for (final root in roots) {
+      for (final found in _findPortablePackDirs(root)) {
+        addCandidate(found);
+      }
+    }
+
+    final dirs = <String>[];
+    final seen = <String>{};
+    for (final candidate in candidates) {
+      final key = Platform.isWindows ? candidate.toLowerCase() : candidate;
+      if (seen.add(key) && await _isVoicePackDir(candidate)) dirs.add(candidate);
+    }
+
+    final jpPacks = <String, String>{};
+    final krPacks = <String, String>{};
+    for (final dir in dirs) {
+      await for (final entity in Directory(dir).list(followLinks: false)) {
+        if (entity is! File || p.extension(entity.path).toLowerCase() != '.msgpack') continue;
+        final stem = p.basenameWithoutExtension(entity.path);
+        final match = RegExp(r'^(.*)-(JP|KR)$', caseSensitive: false).firstMatch(stem);
+        if (match == null || match.group(1)!.isEmpty) continue;
+        final key = _normalizePackKey(match.group(1)!);
+        final target = match.group(2)!.toUpperCase() == 'JP' ? jpPacks : krPacks;
+        target.putIfAbsent(key, () => entity.path);
+      }
+    }
+
+    final settingsPath = p.join(localAppDataDir, 'DotsVoiceRelay', 'settings.json');
+    final settings = await _readJsonMap(File(settingsPath));
+    final fishApiKey = await _readApiKey(settings['fish_key']);
+    final geminiApiKey = await _readApiKey(settings['gemini_key']);
+    final dotsDir = dirs
+        .where((dir) => p.basename(dir).toLowerCase() == 'steam-voices')
+        .map(p.dirname)
+        .firstWhere((_) => true, orElse: () => '');
+
+    if (dirs.isNotEmpty) {
+      await Directory(relayDirPath).create(recursive: true);
+      await File(p.join(relayDirPath, 'bridge.json')).writeAsString(
+        const JsonEncoder.withIndent('  ').convert({
+          'dotsVoiceDir': dotsDir,
+          'voicePackDirs': dirs,
+          'settingsPath': await File(settingsPath).exists() ? settingsPath : '',
+          'updatedAtUtc': DateTime.now().toUtc().toIso8601String(),
+        }),
+      );
+    }
+
+    return DotsVoiceDiscoveryResult(
+      relayDirPath: relayDirPath,
+      dotsVoiceDir: dotsDir,
+      voicePackDirs: List.unmodifiable(dirs),
+      dotsSettingsPath: await File(settingsPath).exists() ? settingsPath : '',
+      autoFishApiKey: fishApiKey,
+      autoFishModel: _string(settings['model']),
+      autoGeminiApiKey: geminiApiKey,
+      voiceDirections: Map.unmodifiable(_stringMap(settings['voice_directions'])),
+      pronunciations: Map.unmodifiable(_stringMap(settings['pronunciations'])),
+      jpPacks: Map.unmodifiable(jpPacks),
+      krPacks: Map.unmodifiable(krPacks),
+    );
+  }
+
+  Future<int> syncPacksToRelayFolder(DotsVoiceDiscoveryResult discovery) async {
+    final destination = Directory(p.join(relayDirPath, 'steam-voices'));
+    await destination.create(recursive: true);
+    var copied = 0;
+    for (final sourceDir in discovery.voicePackDirs) {
+      if (p.equals(p.normalize(sourceDir), p.normalize(destination.path))) continue;
+      try {
+        await for (final entity in Directory(sourceDir).list(followLinks: false)) {
+          if (entity is! File || p.extension(entity.path).toLowerCase() != '.msgpack') continue;
+          final target = File(p.join(destination.path, p.basename(entity.path)));
+          if (!await target.exists()) {
+            await entity.copy(target.path);
+            copied++;
+          }
+        }
+      } on FileSystemException {
+        // A portable source may disappear between discovery and synchronization.
+      }
+    }
+    return copied;
+  }
+
+  static Iterable<String> _findPortablePackDirs(String root) sync* {
+    final directory = Directory(root);
+    if (!directory.existsSync()) return;
+    final queue = <({Directory dir, int depth})>[(dir: directory, depth: 0)];
+    while (queue.isNotEmpty) {
+      final current = queue.removeAt(0);
+      try {
+        final entries = current.dir.listSync(followLinks: false);
+        final name = p.basename(current.dir.path).toLowerCase();
+        if (name == 'steam-voices' && entries.whereType<File>().any(
+          (file) => p.extension(file.path).toLowerCase() == '.msgpack',
+        )) {
+          yield current.dir.path;
+          continue;
+        }
+        if (current.depth < 2) {
+          for (final child in entries.whereType<Directory>()) {
+            queue.add((dir: child, depth: current.depth + 1));
+          }
+        }
+      } on FileSystemException {
+        // Search roots can contain directories inaccessible to this process.
+      }
+    }
+  }
+
+  static Future<bool> _isVoicePackDir(String path) async {
+    try {
+      final dir = Directory(path);
+      if (!await dir.exists()) return false;
+      return await dir.list(followLinks: false).any(
+        (entity) => entity is File && p.extension(entity.path).toLowerCase() == '.msgpack',
+      );
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  static Future<Map<String, Object?>> _readJsonMap(File file) async {
+    try {
+      if (!await file.exists()) return const {};
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map) return decoded.cast<String, Object?>();
+    } on Object {
+      // Invalid or concurrently replaced metadata must not break discovery.
+    }
+    return const {};
+  }
+
+  Future<String> _readApiKey(Object? value) async {
+    if (value is! String) return '';
+    if (!value.toLowerCase().startsWith('dpapi:')) return value;
+    final ciphertext = value.substring('dpapi:'.length);
+    if (ciphertext.isEmpty) return '';
+    try {
+      return (await dpapiUnprotector(ciphertext))?.trim() ?? '';
+    } on Object {
+      return '';
+    }
+  }
+
+  static Future<String?> _noRunningProcess() async => null;
+  static Future<String?> _noDpapiUnprotector(String _) async => null;
+
+  static String _defaultRelayDir() => p.join(_homeDir(), 'Documents', 'PeachTalk-DotsVoice');
+  static String _defaultLocalAppDataDir() =>
+      Platform.environment['LOCALAPPDATA'] ?? p.join(_homeDir(), 'AppData', 'Local');
+  static String _homeDir() =>
+      Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? Directory.current.path;
+  static String _string(Object? value) => value is String ? value : '';
+  static Map<String, String> _stringMap(Object? value) => value is Map
+      ? {for (final entry in value.entries) if (entry.key is String && entry.value is String) entry.key as String: entry.value as String}
+      : const {};
+}
+
+String _normalizePackKey(String value) => value.replaceAll('_', '').toLowerCase();
