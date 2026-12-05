@@ -238,6 +238,7 @@ final class SyncController extends Notifier<SyncUiState> {
               studentId: alert.studentId,
               studentName: student.name,
               preview: alert.preview,
+              notificationBody: alert.notificationBody,
               kind: ProactiveTriggerKind.opener,
               createdAtUtc: DateTime.now().toUtc(),
             ),
@@ -247,7 +248,7 @@ final class SyncController extends Notifier<SyncUiState> {
             .read(localNotificationServiceProvider)
             .showProactiveNotification(
               title: student.name,
-              body: alert.preview,
+              body: alert.effectiveNotificationBody,
               studentId: alert.studentId,
             );
       }

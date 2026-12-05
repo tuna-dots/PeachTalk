@@ -60,7 +60,11 @@ Future<void> runBackgroundProactiveTask({
     if (!settings.osNotificationsEnabled) break;
     final name = await studentNameFor(alert.studentId);
     if (name == null) continue;
-    await notify(title: name, body: alert.preview, studentId: alert.studentId);
+    await notify(
+      title: name,
+      body: alert.effectiveNotificationBody,
+      studentId: alert.studentId,
+    );
   }
   if (alerts.isNotEmpty) {
     await secretStore.write(proactiveLastSentUtcKey, now.toIso8601String());
@@ -77,7 +81,7 @@ Future<void> runBackgroundProactiveTask({
   if (settings.osNotificationsEnabled) {
     await notify(
       title: event.studentName,
-      body: event.preview,
+      body: event.effectiveNotificationBody,
       studentId: event.studentId,
     );
   }

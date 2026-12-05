@@ -8,6 +8,7 @@ import '../../data/llm/prompt_assembler.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/drift_repository.dart';
 import '../../data/local/models/local_models.dart';
+import '../chat/sticker_catalog.dart';
 import 'proactive_models.dart';
 
 final class ProactiveDecision {
@@ -370,7 +371,8 @@ class ProactiveScheduler {
     final event = ProactiveNotificationEvent(
       studentId: decision.student.id,
       studentName: decision.student.name,
-      preview: bubbles.first,
+      preview: formatMessagePreview(bubbles.first),
+      notificationBody: bubbles.map(formatMessagePreview).join('\n'),
       kind: decision.kind,
       createdAtUtc: _utcClock.now().toUtc(),
     );

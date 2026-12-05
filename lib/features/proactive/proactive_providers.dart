@@ -216,7 +216,7 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
             .notifyDevicesOfMessage(
               studentId: event.studentId,
               title: event.studentName,
-              body: event.preview,
+              body: event.effectiveNotificationBody,
             ),
       );
       final notificationsEnabled =
@@ -231,7 +231,7 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
               .read(localNotificationServiceProvider)
               .showProactiveNotification(
                 title: event.studentName,
-                body: event.preview,
+                body: event.effectiveNotificationBody,
                 studentId: event.studentId,
               ),
         );

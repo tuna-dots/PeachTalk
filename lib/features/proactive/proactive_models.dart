@@ -270,6 +270,7 @@ final class ProactiveNotificationEvent {
     required this.studentId,
     required this.studentName,
     required this.preview,
+    this.notificationBody,
     required this.kind,
     required this.createdAtUtc,
   });
@@ -277,6 +278,12 @@ final class ProactiveNotificationEvent {
   final String studentId;
   final String studentName;
   final String preview;
+  final String? notificationBody;
   final ProactiveTriggerKind kind;
   final DateTime createdAtUtc;
+
+  String get effectiveNotificationBody =>
+      notificationBody == null || notificationBody!.trim().isEmpty
+      ? preview
+      : notificationBody!;
 }

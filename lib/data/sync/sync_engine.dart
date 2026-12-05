@@ -1,5 +1,6 @@
 import '../llm/secure_credential_store.dart';
 import '../local/drift_repository.dart';
+import '../../features/chat/sticker_catalog.dart';
 import 'sync_adapter.dart';
 
 final class SyncRunResult {
@@ -23,10 +24,20 @@ final class SyncRunResult {
 }
 
 final class SyncedStudentAlert {
-  const SyncedStudentAlert({required this.studentId, required this.preview});
+  const SyncedStudentAlert({
+    required this.studentId,
+    required this.preview,
+    this.notificationBody,
+  });
 
   final String studentId;
   final String preview;
+  final String? notificationBody;
+
+  String get effectiveNotificationBody =>
+      notificationBody == null || notificationBody!.trim().isEmpty
+      ? preview
+      : notificationBody!;
 }
 
 final class SyncEngine {
@@ -140,26 +151,27 @@ final class SyncEngine {
         final existingIds = await _repository.findExistingMessageIds(
           candidates.map((candidate) => candidate.id),
         );
-        final latestByStudent =
-            <String, ({String preview, DateTime createdAt})>{};
+        final messagesByStudent =
+            <String, List<({String preview, DateTime createdAt})>>{};
         for (final candidate in candidates) {
           if (existingIds.contains(candidate.id)) continue;
-          final current = latestByStudent[candidate.studentId];
-          if (current == null ||
-              candidate.createdAt.isAfter(current.createdAt)) {
-            latestByStudent[candidate.studentId] = (
-              preview: candidate.preview,
-              createdAt: candidate.createdAt,
-            );
-          }
+          messagesByStudent.putIfAbsent(candidate.studentId, () => []).add((
+            preview: candidate.preview,
+            createdAt: candidate.createdAt,
+          ));
         }
         newUnreadStudentMessages.addAll(
-          latestByStudent.entries.map(
-            (entry) => SyncedStudentAlert(
+          messagesByStudent.entries.map((entry) {
+            entry.value.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+            final previews = entry.value
+                .map((message) => formatMessagePreview(message.preview))
+                .toList(growable: false);
+            return SyncedStudentAlert(
               studentId: entry.key,
-              preview: entry.value.preview,
-            ),
-          ),
+              preview: previews.last,
+              notificationBody: previews.join('\n'),
+            );
+          }),
         );
       }
       await _repository.applyRemoteChanges(delta);
