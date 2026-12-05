@@ -74,15 +74,40 @@ class StudentListScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentListScreen> createState() => _StudentListScreenState();
 }
 
-class _StudentListScreenState extends ConsumerState<StudentListScreen> {
+class _StudentListScreenState extends ConsumerState<StudentListScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _resumeProactiveTimer;
   _StudentListTab _activeTab = _StudentListTab.all;
   String _selectedSchool = '전체';
   String? _selectedStudentId;
   String? _selectedTempSessionId;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(
+      ref
+          .read(syncControllerProvider.notifier)
+          .syncInBackgroundIfAuthenticated(),
+    );
+    _resumeProactiveTimer?.cancel();
+    _resumeProactiveTimer = Timer(
+      const Duration(seconds: 4),
+      () => triggerProactiveCheckNow(ref),
+    );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _resumeProactiveTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }

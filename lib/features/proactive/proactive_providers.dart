@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +8,7 @@ import '../../core/platform/local_notification_service.dart';
 import '../../core/platform/windows_autostart_service.dart';
 import '../../data/llm/secure_credential_store.dart';
 import '../../data/local/local_providers.dart';
+import '../../data/sync/sync_providers.dart';
 import '../chat/chat_providers.dart';
 import '../settings/settings_providers.dart';
 import 'proactive_models.dart';
@@ -169,6 +171,11 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
         false,
     onNotification: (event) {
       ref.read(latestProactiveBannerProvider.notifier).show(event);
+      unawaited(
+        ref
+            .read(syncControllerProvider.notifier)
+            .syncInBackgroundIfAuthenticated(),
+      );
       final notificationsEnabled =
           ref
               .read(proactiveSettingsControllerProvider)
@@ -191,25 +198,59 @@ final proactiveSchedulerProvider = Provider<ProactiveScheduler>((ref) {
 });
 
 final proactiveTickerProvider = Provider<Timer?>((ref) {
-  final settings = ref.watch(proactiveSettingsControllerProvider).value;
-  if (settings == null || !settings.enabled) return null;
+  final enabled = ref.watch(
+    proactiveSettingsControllerProvider.select(
+      (async) => async.value?.enabled ?? false,
+    ),
+  );
+  if (!enabled || Platform.environment.containsKey('FLUTTER_TEST')) {
+    return null;
+  }
 
+  final settings = ref.read(proactiveSettingsControllerProvider).value;
+  if (settings == null) return null;
   if (settings.osNotificationsEnabled) {
     unawaited(ref.read(localNotificationServiceProvider).requestPermission());
   }
 
   var cycleRunning = false;
-  final timer = Timer.periodic(const Duration(minutes: 5), (_) async {
+  Future<void> triggerCycle() async {
     if (cycleRunning) return;
     final latest = ref.read(proactiveSettingsControllerProvider).value;
     if (latest == null || !latest.enabled) return;
     cycleRunning = true;
     try {
       await ref.read(proactiveSchedulerProvider).runCycle(latest);
+    } catch (_) {
     } finally {
       cycleRunning = false;
     }
+  }
+
+  final startupTimer = Timer(const Duration(seconds: 6), triggerCycle);
+  final periodicTimer = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) => triggerCycle(),
+  );
+  ref.onDispose(() {
+    startupTimer.cancel();
+    periodicTimer.cancel();
   });
-  ref.onDispose(timer.cancel);
-  return timer;
+  return periodicTimer;
 });
+
+Future<void> triggerProactiveCheckNow(WidgetRef ref) async {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+  try {
+    final enabled =
+        ref.read(proactiveSettingsControllerProvider).value?.enabled ?? false;
+    if (!enabled) return;
+    await ref
+        .read(syncControllerProvider.notifier)
+        .syncInBackgroundIfAuthenticated();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    final latest = ref.read(proactiveSettingsControllerProvider).value;
+    if (latest == null || !latest.enabled) return;
+    await ref.read(proactiveSchedulerProvider).runCycle(latest);
+  } catch (_) {}
+}

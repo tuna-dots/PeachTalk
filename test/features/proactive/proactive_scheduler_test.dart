@@ -352,6 +352,37 @@ void main() {
     );
   });
 
+  test('runCycle immediately sends to an overdue pinned student', () async {
+    final clock = _MutableUtcClock(DateTime.utc(2030));
+    scheduler = ProactiveScheduler(
+      repository: repository,
+      llmProviderReader: () => llm,
+      activeRoomStudentIdReader: () => null,
+      isStudentTypingReader: (_) => false,
+      utcClock: clock,
+      onNotification: notifications.add,
+    );
+    await repository.upsertStudent(
+      StudentDraft(
+        id: 'asuna',
+        name: '아스나',
+        systemPrompt: '테스트 프롬프트',
+        isPinned: true,
+      ),
+    );
+
+    final event = await scheduler.runCycle(
+      const ProactiveSettings(
+        quietHoursEnabled: false,
+        targetScope: ProactiveTargetScope.pinnedOrChatted,
+      ),
+    );
+
+    expect(event?.studentName, '아스나');
+    expect(event?.kind, ProactiveTriggerKind.opener);
+    expect(llm.generateCalls, 1);
+  });
+
   test(
     'minGlobalCooldown prevents back-to-back sends across students',
     () async {
