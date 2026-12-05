@@ -51,6 +51,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
   List<String> _fetchedChatGptModels = const [];
   bool _savingByok = false;
   bool _testingByok = false;
+  bool _fetchingByokModels = false;
   ByokPreset _preset = ByokPreset.openai;
   String? _connectionStatus;
   bool _connectionSucceeded = false;
@@ -294,6 +295,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       'gpt-5.4',
       'gpt-4.1-mini',
     ],
+    ByokPreset.claude => const ['claude-sonnet-5-5'],
     ByokPreset.gemini => const [
       'gemini-2.5-flash',
       'gemini-2.5-pro',
@@ -308,6 +310,52 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     ByokPreset.ollama => const ['llama3.2', 'qwen2.5:7b', 'gemma3:4b'],
     ByokPreset.custom => const [],
   };
+
+  Future<void> _fetchByokModels() async {
+    if (_fetchingByokModels) return;
+    final config = _currentByokConfig();
+    if (config.baseUrl.isEmpty ||
+        (config.preset.requiresApiKey && config.apiKey.isEmpty)) {
+      _showMessage('서버 주소와 API 키를 먼저 입력해 주세요.');
+      return;
+    }
+    setState(() => _fetchingByokModels = true);
+    try {
+      final models = await ref
+          .read(aiSettingsControllerProvider.notifier)
+          .fetchByokModels(config);
+      if (!mounted) return;
+      final uniqueModels = models.toSet().toList(growable: false);
+      if (uniqueModels.isEmpty) {
+        _showMessage('사용 가능한 모델을 찾지 못했습니다.');
+        return;
+      }
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('모델 선택'),
+          children: uniqueModels
+              .map(
+                (model) => SimpleDialogOption(
+                  onPressed: () => Navigator.of(context).pop(model),
+                  child: Text(model),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      );
+      if (selected != null && mounted) {
+        setState(() {
+          _byokModelController.text = selected;
+          _connectionStatus = null;
+        });
+      }
+    } catch (error) {
+      _showMessage(_errorMessage(error, '모델 목록을 불러오지 못했습니다.'));
+    } finally {
+      if (mounted) setState(() => _fetchingByokModels = false);
+    }
+  }
 
   bool get _usesCustomByokModel =>
       _preset == ByokPreset.custom ||
@@ -680,8 +728,22 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                                 ? _customModelValue
                                 : _byokModelController.text.trim(),
                             isExpanded: true,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: '모델 이름',
+                              suffixIcon: IconButton(
+                                tooltip: '모델 불러오기',
+                                onPressed: _fetchingByokModels
+                                    ? null
+                                    : _fetchByokModels,
+                                icon: _fetchingByokModels
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.refresh_rounded),
+                              ),
                             ),
                             items: [
                               ..._modelsForPreset(_preset).map(
@@ -710,6 +772,17 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                               });
                             },
                           ),
+                          if (_preset == ByokPreset.claude) ...[
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Anthropic Claude 공식 API 키(sk-ant-...)를 사용합니다. '
+                              '(Claude 구독 OAuth 로그인은 Anthropic 정책상 외부 앱에 허용되지 않아 공식 API 키만 지원합니다.)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
                           if (_usesCustomByokModel) ...[
                             const SizedBox(height: 12),
                             TextField(
@@ -1145,6 +1218,7 @@ ButtonStyle _primaryButtonStyle() => ElevatedButton.styleFrom(
 
 String _presetLabel(ByokPreset preset) => switch (preset) {
   ByokPreset.openai => 'OpenAI',
+  ByokPreset.claude => 'Claude',
   ByokPreset.gemini => 'Gemini',
   ByokPreset.openrouter => 'OpenRouter',
   ByokPreset.ollama => 'Ollama (로컬)',

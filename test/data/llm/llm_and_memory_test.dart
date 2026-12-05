@@ -212,6 +212,96 @@ void main() {
   });
 
   group('ByokLlmProvider', () {
+    test('Claude uses Messages API and normalizes message roles', () async {
+      final credentials = SecureCredentialStore(InMemorySecureKeyValueStore());
+      await credentials.saveByokConfig(
+        const ByokConfig(
+          preset: ByokPreset.claude,
+          baseUrl: 'https://api.anthropic.com/v1/',
+          model: 'claude-sonnet-test',
+          apiKey: 'sk-ant-test',
+        ),
+      );
+      final client = MockClient((request) async {
+        expect(request.url.toString(), 'https://api.anthropic.com/v1/messages');
+        expect(request.headers['x-api-key'], 'sk-ant-test');
+        expect(request.headers['anthropic-version'], '2023-06-01');
+        expect(request.headers.containsKey('authorization'), isFalse);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['model'], 'claude-sonnet-test');
+        expect(body['max_tokens'], 1024);
+        expect(body['system'], isA<String>());
+        final messages = body['messages'] as List<dynamic>;
+        expect(messages, [
+          {'role': 'user', 'content': '(이전 대화를 이어서 진행해 주세요.)'},
+          {'role': 'assistant', 'content': '첫 답변\n\n둘째 답변'},
+          {'role': 'user', 'content': '이어서 말해 줘'},
+        ]);
+        return http.Response(
+          jsonEncode({
+            'content': [
+              {'type': 'text', 'text': '{"messages":["Claude 응답"]}'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      const payload = LlmPromptPayload(
+        systemPrompt: '학생 페르소나',
+        typingStyle: '간결하게',
+        teacherDisplayName: '선생님',
+        sharedNotes: '',
+        memoryText: '',
+        recentMessages: [
+          LlmPromptMessage(sender: 'student', content: '첫 답변'),
+          LlmPromptMessage(sender: 'student', content: '둘째 답변'),
+          LlmPromptMessage(sender: 'teacher', content: '이어서 말해 줘'),
+        ],
+      );
+
+      final result = await ByokLlmProvider(
+        credentialStore: credentials,
+        httpClient: client,
+      ).generateReply(payload);
+
+      expect(result.messages, ['Claude 응답']);
+    });
+
+    test('Claude fetches models with Anthropic headers', () async {
+      final credentials = SecureCredentialStore(InMemorySecureKeyValueStore());
+      const config = ByokConfig(
+        preset: ByokPreset.claude,
+        baseUrl: 'https://api.anthropic.com/v1/messages/',
+        model: 'claude-sonnet-test',
+        apiKey: 'sk-ant-models',
+      );
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.toString(), 'https://api.anthropic.com/v1/models');
+        expect(request.headers['x-api-key'], 'sk-ant-models');
+        expect(request.headers['anthropic-version'], '2023-06-01');
+        expect(request.headers.containsKey('authorization'), isFalse);
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'claude-sonnet-test'},
+              {'id': 'claude-haiku-test'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final models = await ByokLlmProvider(
+        credentialStore: credentials,
+        httpClient: client,
+      ).fetchAvailableModels(config);
+
+      expect(models, ['claude-sonnet-test', 'claude-haiku-test']);
+    });
+
     test(
       'OpenAI preset sends bearer auth and parses multiple bubbles',
       () async {

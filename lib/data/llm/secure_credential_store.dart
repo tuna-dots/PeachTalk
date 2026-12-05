@@ -55,6 +55,7 @@ enum LlmProviderMode { mock, chatgptOAuth, byok }
 
 enum ByokPreset {
   openai,
+  claude,
   gemini,
   openrouter,
   ollama,
@@ -62,6 +63,7 @@ enum ByokPreset {
 
   String get defaultBaseUrl => switch (this) {
     openai => 'https://api.openai.com/v1',
+    claude => 'https://api.anthropic.com/v1',
     gemini => 'https://generativelanguage.googleapis.com/v1beta/openai',
     openrouter => 'https://openrouter.ai/api/v1',
     ollama => 'http://localhost:11434/v1',
@@ -70,6 +72,7 @@ enum ByokPreset {
 
   String get defaultModel => switch (this) {
     openai => 'gpt-4.1-mini',
+    claude => 'claude-sonnet-5-5',
     gemini => 'gemini-2.5-flash',
     openrouter => 'openai/gpt-4.1-mini',
     ollama => 'llama3.2',
@@ -78,6 +81,7 @@ enum ByokPreset {
 
   String get displayName => switch (this) {
     openai => 'OpenAI',
+    claude => 'Claude',
     gemini => 'Gemini',
     openrouter => 'OpenRouter',
     ollama => 'Ollama',

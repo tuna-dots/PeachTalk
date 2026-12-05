@@ -152,6 +152,10 @@ class AiSettingsController extends AsyncNotifier<AiSettingsSnapshot> {
   Future<String> testByokConnection() {
     return ref.read(byokLlmProvider).testConnection();
   }
+
+  Future<List<String>> fetchByokModels(ByokConfig config) {
+    return ref.read(byokLlmProvider).fetchAvailableModels(config);
+  }
 }
 
 final memorySummarizerProvider = Provider<MemorySummarizer>((ref) {
