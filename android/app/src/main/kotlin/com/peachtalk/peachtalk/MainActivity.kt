@@ -88,7 +88,8 @@ class MainActivity : FlutterActivity() {
             Notification.Builder(this)
         }
         val notification = builder
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFFFA7A9B.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))

@@ -189,13 +189,23 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
               ),
-              child: const Icon(
-                Icons.chat_bubble_rounded,
-                size: 18,
-                color: PeachTalkColors.pinkDeep,
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/icons/peachtalk_icon.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                  color: Colors.white,
+                  child: Icon(
+                    Icons.chat_bubble_rounded,
+                    size: 18,
+                    color: PeachTalkColors.pinkDeep,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
