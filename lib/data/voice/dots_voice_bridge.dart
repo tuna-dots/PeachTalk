@@ -124,19 +124,30 @@ final class DotsVoiceBridge {
       if (value.trim().isNotEmpty) candidates.add(p.normalize(value));
     }
 
+    final androidDirs = Platform.isAndroid
+        ? await androidVoiceDirsLocator()
+        : const <String>[];
+    final effectiveRelayDir = Platform.isAndroid && androidDirs.isNotEmpty
+        ? p.dirname(androidDirs.first)
+        : relayDirPath;
+
     if (customDir.trim().isNotEmpty) {
       addCandidate(customDir);
       addCandidate(p.join(customDir, 'steam-voices'));
     }
-    addCandidate(p.join(relayDirPath, 'steam-voices'));
+    if (!Platform.isAndroid || androidDirs.isNotEmpty) {
+      addCandidate(p.join(effectiveRelayDir, 'steam-voices'));
+    }
 
     if (Platform.isAndroid) {
-      for (final dir in await androidVoiceDirsLocator()) {
+      for (final dir in androidDirs) {
         addCandidate(dir);
       }
     }
 
-    final cache = await _readJsonMap(File(p.join(relayDirPath, 'bridge.json')));
+    final cache = await _readJsonMap(
+      File(p.join(effectiveRelayDir, 'bridge.json')),
+    );
     final cachedDirs = cache['voicePackDirs'];
     if (cachedDirs is List) {
       for (final value in cachedDirs.whereType<String>()) {
@@ -215,19 +226,23 @@ final class DotsVoiceBridge {
         .firstWhere((_) => true, orElse: () => '');
 
     if (dirs.isNotEmpty) {
-      await Directory(relayDirPath).create(recursive: true);
-      await File(p.join(relayDirPath, 'bridge.json')).writeAsString(
-        const JsonEncoder.withIndent('  ').convert({
-          'dotsVoiceDir': dotsDir,
-          'voicePackDirs': dirs,
-          'settingsPath': settingsExists ? settingsPath : '',
-          'updatedAtUtc': DateTime.now().toUtc().toIso8601String(),
-        }),
-      );
+      try {
+        await Directory(effectiveRelayDir).create(recursive: true);
+        await File(p.join(effectiveRelayDir, 'bridge.json')).writeAsString(
+          const JsonEncoder.withIndent('  ').convert({
+            'dotsVoiceDir': dotsDir,
+            'voicePackDirs': dirs,
+            'settingsPath': settingsExists ? settingsPath : '',
+            'updatedAtUtc': DateTime.now().toUtc().toIso8601String(),
+          }),
+        );
+      } on FileSystemException {
+        // Optional discovery cache must never fail voice pack loading.
+      }
     }
 
     return DotsVoiceDiscoveryResult(
-      relayDirPath: relayDirPath,
+      relayDirPath: effectiveRelayDir,
       dotsVoiceDir: dotsDir,
       voicePackDirs: List.unmodifiable(dirs),
       dotsSettingsPath: settingsExists ? settingsPath : '',
