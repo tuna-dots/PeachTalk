@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -7,6 +8,7 @@ import 'voice_settings.dart';
 
 typedef RunningProcessLocator = Future<String?> Function();
 typedef DpapiUnprotector = Future<String?> Function(String base64Ciphertext);
+typedef AndroidVoiceDirsLocator = Future<List<String>> Function();
 
 final class ResolvedVoicePack {
   const ResolvedVoicePack({
@@ -48,6 +50,8 @@ final class DotsVoiceDiscoveryResult {
   final Map<String, String> pronunciations;
   final Map<String, String> jpPacks;
   final Map<String, String> krPacks;
+
+  bool get hasVoicePacks => jpPacks.isNotEmpty || krPacks.isNotEmpty;
 
   ResolvedVoicePack? resolveVoicePack(
     String studentPath,
@@ -97,17 +101,21 @@ final class DotsVoiceBridge {
     String? localAppDataDir,
     RunningProcessLocator? runningProcessLocator,
     DpapiUnprotector? dpapiUnprotector,
+    AndroidVoiceDirsLocator? androidVoiceDirsLocator,
     List<String> extraSearchRoots = const [],
   }) : relayDirPath = relayDirPath ?? _defaultRelayDir(),
        localAppDataDir = localAppDataDir ?? _defaultLocalAppDataDir(),
        runningProcessLocator = runningProcessLocator ?? _noRunningProcess,
        dpapiUnprotector = dpapiUnprotector ?? _noDpapiUnprotector,
+       androidVoiceDirsLocator =
+           androidVoiceDirsLocator ?? _noAndroidVoiceDirs,
        extraSearchRoots = List.unmodifiable(extraSearchRoots);
 
   final String relayDirPath;
   final String localAppDataDir;
   final RunningProcessLocator runningProcessLocator;
   final DpapiUnprotector dpapiUnprotector;
+  final AndroidVoiceDirsLocator androidVoiceDirsLocator;
   final List<String> extraSearchRoots;
 
   Future<DotsVoiceDiscoveryResult> discover({String customDir = ''}) async {
@@ -122,6 +130,12 @@ final class DotsVoiceBridge {
     }
     addCandidate(p.join(relayDirPath, 'steam-voices'));
 
+    if (Platform.isAndroid) {
+      for (final dir in await androidVoiceDirsLocator()) {
+        addCandidate(dir);
+      }
+    }
+
     final cache = await _readJsonMap(File(p.join(relayDirPath, 'bridge.json')));
     final cachedDirs = cache['voicePackDirs'];
     if (cachedDirs is List) {
@@ -135,27 +149,27 @@ final class DotsVoiceBridge {
       addCandidate(p.join(cachedDotsDir, 'steam-voices'));
     }
 
-    addCandidate(p.join(localAppDataDir, 'DotsVoiceRelay', 'steam-voices'));
-    if (Platform.isWindows) {
+    if (!Platform.isAndroid) {
+      addCandidate(p.join(localAppDataDir, 'DotsVoiceRelay', 'steam-voices'));
       final executable = await runningProcessLocator();
       if (executable != null && executable.trim().isNotEmpty) {
         addCandidate(p.join(p.dirname(executable), 'steam-voices'));
       }
-    }
 
-    final executableDir = p.dirname(Platform.resolvedExecutable);
-    final home = _homeDir();
-    final roots = <String>{
-      p.dirname(executableDir),
-      executableDir,
-      if (home.isNotEmpty) p.join(home, 'Downloads'),
-      if (home.isNotEmpty) p.join(home, 'Desktop'),
-      if (home.isNotEmpty) p.join(home, 'Documents'),
-      ...extraSearchRoots,
-    };
-    for (final root in roots) {
-      for (final found in _findPortablePackDirs(root)) {
-        addCandidate(found);
+      final executableDir = p.dirname(Platform.resolvedExecutable);
+      final home = _homeDir();
+      final roots = <String>{
+        p.dirname(executableDir),
+        executableDir,
+        if (home.isNotEmpty) p.join(home, 'Downloads'),
+        if (home.isNotEmpty) p.join(home, 'Desktop'),
+        if (home.isNotEmpty) p.join(home, 'Documents'),
+        ...extraSearchRoots,
+      };
+      for (final root in roots) {
+        for (final found in _findPortablePackDirs(root)) {
+          addCandidate(found);
+        }
       }
     }
 
@@ -168,7 +182,12 @@ final class DotsVoiceBridge {
 
     final jpPacks = <String, String>{};
     final krPacks = <String, String>{};
+    final packVoiceDirections = <String, String>{};
+    final packPronunciations = <String, String>{};
     for (final dir in dirs) {
+      final metadata = await _readJsonMap(File(p.join(dir, 'voice_meta.json')));
+      packVoiceDirections.addAll(_stringMap(metadata['voiceDirections']));
+      packPronunciations.addAll(_stringMap(metadata['pronunciations']));
       await for (final entity in Directory(dir).list(followLinks: false)) {
         if (entity is! File || p.extension(entity.path).toLowerCase() != '.msgpack') continue;
         final stem = p.basenameWithoutExtension(entity.path);
@@ -180,8 +199,14 @@ final class DotsVoiceBridge {
       }
     }
 
-    final settingsPath = p.join(localAppDataDir, 'DotsVoiceRelay', 'settings.json');
-    final settings = await _readJsonMap(File(settingsPath));
+    final settingsPath = Platform.isAndroid
+        ? ''
+        : p.join(localAppDataDir, 'DotsVoiceRelay', 'settings.json');
+    final settingsFile = File(settingsPath);
+    final settings = Platform.isAndroid
+        ? const <String, Object?>{}
+        : await _readJsonMap(settingsFile);
+    final settingsExists = !Platform.isAndroid && await settingsFile.exists();
     final fishApiKey = await _readApiKey(settings['fish_key']);
     final geminiApiKey = await _readApiKey(settings['gemini_key']);
     final dotsDir = dirs
@@ -195,7 +220,7 @@ final class DotsVoiceBridge {
         const JsonEncoder.withIndent('  ').convert({
           'dotsVoiceDir': dotsDir,
           'voicePackDirs': dirs,
-          'settingsPath': await File(settingsPath).exists() ? settingsPath : '',
+          'settingsPath': settingsExists ? settingsPath : '',
           'updatedAtUtc': DateTime.now().toUtc().toIso8601String(),
         }),
       );
@@ -205,15 +230,53 @@ final class DotsVoiceBridge {
       relayDirPath: relayDirPath,
       dotsVoiceDir: dotsDir,
       voicePackDirs: List.unmodifiable(dirs),
-      dotsSettingsPath: await File(settingsPath).exists() ? settingsPath : '',
+      dotsSettingsPath: settingsExists ? settingsPath : '',
       autoFishApiKey: fishApiKey,
       autoFishModel: _string(settings['model']),
       autoGeminiApiKey: geminiApiKey,
-      voiceDirections: Map.unmodifiable(_stringMap(settings['voice_directions'])),
-      pronunciations: Map.unmodifiable(_stringMap(settings['pronunciations'])),
+      voiceDirections: Map.unmodifiable({
+        ..._stringMap(settings['voice_directions']),
+        ...packVoiceDirections,
+      }),
+      pronunciations: Map.unmodifiable({
+        ..._stringMap(settings['pronunciations']),
+        ...packPronunciations,
+      }),
       jpPacks: Map.unmodifiable(jpPacks),
       krPacks: Map.unmodifiable(krPacks),
     );
+  }
+
+  Future<String> exportVoiceModuleZip(
+    DotsVoiceDiscoveryResult discovery, {
+    String? outputPath,
+  }) async {
+    final destination = File(
+      outputPath ?? p.join(relayDirPath, 'peachtalk-voice-module.zip'),
+    );
+    await destination.parent.create(recursive: true);
+
+    final paths = <String>{
+      ...discovery.jpPacks.values.map(p.normalize),
+      ...discovery.krPacks.values.map(p.normalize),
+    };
+    final entries = <_ZipEntry>[];
+    for (final path in paths) {
+      entries.add(_ZipEntry(p.basename(path), await File(path).readAsBytes()));
+    }
+    entries.add(
+      _ZipEntry(
+        'voice_meta.json',
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert({
+            'voiceDirections': discovery.voiceDirections,
+            'pronunciations': discovery.pronunciations,
+          }),
+        ),
+      ),
+    );
+    await destination.writeAsBytes(_createStoredZip(entries), flush: true);
+    return destination.path;
   }
 
   Future<int> syncPacksToRelayFolder(DotsVoiceDiscoveryResult discovery) async {
@@ -301,6 +364,7 @@ final class DotsVoiceBridge {
 
   static Future<String?> _noRunningProcess() async => null;
   static Future<String?> _noDpapiUnprotector(String _) async => null;
+  static Future<List<String>> _noAndroidVoiceDirs() async => const [];
 
   static String _defaultRelayDir() => p.join(_homeDir(), 'Documents', 'PeachTalk-DotsVoice');
   static String _defaultLocalAppDataDir() =>
@@ -311,6 +375,88 @@ final class DotsVoiceBridge {
   static Map<String, String> _stringMap(Object? value) => value is Map
       ? {for (final entry in value.entries) if (entry.key is String && entry.value is String) entry.key as String: entry.value as String}
       : const {};
+}
+
+final class _ZipEntry {
+  const _ZipEntry(this.name, this.bytes);
+
+  final String name;
+  final List<int> bytes;
+}
+
+List<int> _createStoredZip(List<_ZipEntry> entries) {
+  final output = BytesBuilder(copy: false);
+  final centralDirectory = BytesBuilder(copy: false);
+  var offset = 0;
+  for (final entry in entries) {
+    final name = utf8.encode(entry.name);
+    final crc = _crc32(entry.bytes);
+    final localHeader = BytesBuilder(copy: false)
+      ..add(_littleEndian(0x04034b50, 4))
+      ..add(_littleEndian(20, 2))
+      ..add(_littleEndian(0x0800, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(crc, 4))
+      ..add(_littleEndian(entry.bytes.length, 4))
+      ..add(_littleEndian(entry.bytes.length, 4))
+      ..add(_littleEndian(name.length, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(name);
+    final localBytes = localHeader.takeBytes();
+    output
+      ..add(localBytes)
+      ..add(entry.bytes);
+
+    centralDirectory
+      ..add(_littleEndian(0x02014b50, 4))
+      ..add(_littleEndian(20, 2))
+      ..add(_littleEndian(20, 2))
+      ..add(_littleEndian(0x0800, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(crc, 4))
+      ..add(_littleEndian(entry.bytes.length, 4))
+      ..add(_littleEndian(entry.bytes.length, 4))
+      ..add(_littleEndian(name.length, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 2))
+      ..add(_littleEndian(0, 4))
+      ..add(_littleEndian(offset, 4))
+      ..add(name);
+    offset += localBytes.length + entry.bytes.length;
+  }
+
+  final centralBytes = centralDirectory.takeBytes();
+  output
+    ..add(centralBytes)
+    ..add(_littleEndian(0x06054b50, 4))
+    ..add(_littleEndian(0, 2))
+    ..add(_littleEndian(0, 2))
+    ..add(_littleEndian(entries.length, 2))
+    ..add(_littleEndian(entries.length, 2))
+    ..add(_littleEndian(centralBytes.length, 4))
+    ..add(_littleEndian(offset, 4))
+    ..add(_littleEndian(0, 2));
+  return output.takeBytes();
+}
+
+List<int> _littleEndian(int value, int length) =>
+    List<int>.generate(length, (index) => (value >> (index * 8)) & 0xff);
+
+int _crc32(List<int> bytes) {
+  var crc = 0xffffffff;
+  for (final byte in bytes) {
+    crc ^= byte;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xedb88320 : crc >> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) & 0xffffffff;
 }
 
 String _normalizePackKey(String value) => value.replaceAll('_', '').toLowerCase();

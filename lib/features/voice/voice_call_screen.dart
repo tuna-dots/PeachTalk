@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -152,6 +153,9 @@ class _VoiceCallScreenState extends ConsumerState<VoiceCallScreen> {
                     closing: _closing,
                     onSubmit: _submitText,
                     onToggleMic: _controller.toggleMicMute,
+                    onToggleSpeakerphone: _controller.toggleSpeakerphone,
+                    onRecognizeNativeSpeech:
+                        _controller.recognizeWithAndroidNativeSpeech,
                     onInterrupt: _controller.interruptNow,
                     onEnd: _finishAndPop,
                   ),
@@ -191,7 +195,7 @@ class _TopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 10),
+      padding: const EdgeInsets.fromLTRB(4, 6, 6, 8),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE3E8EF))),
@@ -219,6 +223,7 @@ class _TopHeader extends StatelessWidget {
           ),
           if (hasEntries)
             IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: '통화 기록 비우기',
               onPressed: onClearLog,
               icon: const Icon(
@@ -229,13 +234,15 @@ class _TopHeader extends StatelessWidget {
           _LanguagePill(label: 'JP', selected: language == VoiceLanguage.jp, onTap: () => onLanguageChanged(VoiceLanguage.jp)),
           const SizedBox(width: 4),
           _LanguagePill(label: 'KR', selected: language == VoiceLanguage.kr, onTap: () => onLanguageChanged(VoiceLanguage.kr)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 3),
           FilterChip(
             selected: bargeInEnabled,
             onSelected: onBargeInChanged,
             visualDensity: VisualDensity.compact,
-            label: const Text('말 끊기', style: TextStyle(fontSize: 12)),
-            avatar: Icon(Icons.pan_tool_rounded, size: 15, color: bargeInEnabled ? _VoiceCallScreenState._pink : Colors.grey),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 1),
+            label: const Text('말 끊기', style: TextStyle(fontSize: 10)),
+            avatar: Icon(Icons.pan_tool_rounded, size: 13, color: bargeInEnabled ? _VoiceCallScreenState._pink : Colors.grey),
             selectedColor: const Color(0xFFFFE5EC),
             side: BorderSide(color: bargeInEnabled ? _VoiceCallScreenState._pink : const Color(0xFFD9E0E8)),
           ),
@@ -257,7 +264,7 @@ class _LanguagePill extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: selected ? _VoiceCallScreenState._slate : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
@@ -351,6 +358,10 @@ class _VoiceHero extends StatelessWidget {
           const SizedBox(height: 5),
           Text(state.statusMessage, style: const TextStyle(fontSize: 11, color: Color(0xFF7A8798))),
         ],
+        if (state.activeOutputName.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _AudioRoutePill(name: state.activeOutputName),
+        ],
         if (!state.micMuted && state.hasMic) ...[
           const SizedBox(height: 8),
           SizedBox(
@@ -386,6 +397,34 @@ class _VoiceHero extends StatelessWidget {
             ),
           ),
         ],
+      ]),
+    );
+  }
+}
+
+class _AudioRoutePill extends StatelessWidget {
+  const _AudioRoutePill({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final lower = name.toLowerCase();
+    final icon = lower.contains('이어') || lower.contains('head')
+        ? Icons.headphones_rounded
+        : lower.contains('스피커') || lower.contains('speaker')
+            ? Icons.volume_up_rounded
+            : Icons.hearing_rounded;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9EEF5),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: const Color(0xFF647286)),
+        const SizedBox(width: 4),
+        Text(name, style: const TextStyle(fontSize: 11, color: Color(0xFF647286))),
       ]),
     );
   }
@@ -453,13 +492,15 @@ class _TranscriptBubble extends StatelessWidget {
 }
 
 class _BottomControls extends StatelessWidget {
-  const _BottomControls({required this.textController, required this.focusNode, required this.state, required this.closing, required this.onSubmit, required this.onToggleMic, required this.onInterrupt, required this.onEnd});
+  const _BottomControls({required this.textController, required this.focusNode, required this.state, required this.closing, required this.onSubmit, required this.onToggleMic, required this.onToggleSpeakerphone, required this.onRecognizeNativeSpeech, required this.onInterrupt, required this.onEnd});
   final TextEditingController textController;
   final FocusNode focusNode;
   final VoiceCallState state;
   final bool closing;
   final Future<void> Function() onSubmit;
   final Future<void> Function() onToggleMic;
+  final Future<void> Function() onToggleSpeakerphone;
+  final Future<void> Function() onRecognizeNativeSpeech;
   final Future<void> Function() onInterrupt;
   final Future<void> Function() onEnd;
 
@@ -483,15 +524,27 @@ class _BottomControls extends StatelessWidget {
             fillColor: _VoiceCallScreenState._background,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            suffixIcon: IconButton(tooltip: '전송', onPressed: onSubmit, icon: const Icon(Icons.send_rounded, color: _VoiceCallScreenState._pink)),
+            suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (Platform.isAndroid)
+                IconButton(
+                  tooltip: '안드로이드 음성 인식',
+                  onPressed: () => unawaited(onRecognizeNativeSpeech()),
+                  icon: const Icon(Icons.keyboard_voice_rounded),
+                ),
+              IconButton(tooltip: '전송', onPressed: onSubmit, icon: const Icon(Icons.send_rounded, color: _VoiceCallScreenState._pink)),
+            ]),
           ),
         ),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: _ControlButton(icon: state.micMuted ? Icons.mic_off_rounded : Icons.mic_rounded, label: state.micMuted ? '채팅 전용' : '마이크 켜짐', color: state.micMuted ? const Color(0xFF7B8796) : _VoiceCallScreenState._blue, onPressed: closing ? null : onToggleMic)),
-          const SizedBox(width: 8),
+          if (Platform.isAndroid) ...[
+            const SizedBox(width: 6),
+            Expanded(child: _ControlButton(icon: state.speakerphoneEnabled ? Icons.volume_up_rounded : Icons.phone_in_talk_rounded, label: state.speakerphoneEnabled ? '스피커폰' : '수화기', color: _VoiceCallScreenState._blue, filled: state.speakerphoneEnabled, onPressed: closing ? null : onToggleSpeakerphone)),
+          ],
+          const SizedBox(width: 6),
           Expanded(child: _ControlButton(icon: Icons.pan_tool_rounded, label: '말 끊기', color: canInterrupt ? _VoiceCallScreenState._pink : const Color(0xFFADB6C2), onPressed: canInterrupt && !closing ? onInterrupt : null)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Expanded(child: _ControlButton(icon: Icons.call_end_rounded, label: '통화 종료', color: const Color(0xFFE34F5F), filled: true, onPressed: closing ? null : onEnd)),
         ]),
       ]),
@@ -512,8 +565,8 @@ class _ControlButton extends StatelessWidget {
         height: 46,
         child: OutlinedButton.icon(
           onPressed: onPressed == null ? null : () => unawaited(onPressed!()),
-          icon: Icon(icon, size: 19),
-          label: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          icon: Icon(icon, size: 17),
+          label: Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
           style: OutlinedButton.styleFrom(
             foregroundColor: filled ? Colors.white : color,
             backgroundColor: filled ? color : color.withValues(alpha: 0.08),

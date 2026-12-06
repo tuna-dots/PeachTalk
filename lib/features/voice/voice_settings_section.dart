@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +107,62 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
     }
   }
 
+  Future<void> _exportModule(DotsVoiceDiscoveryResult discovery) async {
+    if (!discovery.hasVoicePacks) {
+      _message('내보낼 음성 팩이 없습니다.');
+      return;
+    }
+    try {
+      final path = await ref
+          .read(dotsVoiceBridgeProvider)
+          .exportVoiceModuleZip(discovery);
+      _message('음성 팩 모듈을 저장했습니다: $path');
+    } catch (error) {
+      _message('음성 팩 모듈을 내보내지 못했습니다: $error');
+    }
+  }
+
+  Future<void> _importModule() async {
+    try {
+      final result = await ref
+          .read(voiceAudioServiceProvider)
+          .importVoicePackModule();
+      if (result == null) return;
+      ref.invalidate(dotsVoiceDiscoveryProvider);
+      _message('${result.importedCount}개 음성 팩을 가져왔습니다.');
+    } catch (error) {
+      _message('음성 팩 모듈을 가져오지 못했습니다: $error');
+    }
+  }
+
+  Future<void> _clearModule() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('음성 팩 모듈 삭제'),
+        content: const Text('가져온 음성 팩 모듈을 삭제하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(voiceAudioServiceProvider).clearVoicePackModule();
+      ref.invalidate(dotsVoiceDiscoveryProvider);
+      _message('음성 팩 모듈을 삭제했습니다.');
+    } catch (error) {
+      _message('음성 팩 모듈을 삭제하지 못했습니다: $error');
+    }
+  }
+
   Future<void> _testVoice(DotsVoiceDiscoveryResult discovery) async {
     if (_testing) return;
     setState(() => _testing = true);
@@ -195,7 +253,7 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              '음성 통화 (DotsVoice 연동)',
+              '음성 통화 (음성 팩 모듈)',
               style: TextStyle(
                 color: PeachTalkColors.textPrimary,
                 fontSize: 16,
@@ -210,6 +268,9 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
                 discovery: discovery,
                 onRefresh: () => ref.invalidate(dotsVoiceDiscoveryProvider),
                 onSync: () => _sync(discovery),
+                onExport: () => _exportModule(discovery),
+                onImport: _importModule,
+                onClear: _clearModule,
               ),
             ),
             const SizedBox(height: 16),
@@ -247,12 +308,12 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
             const SizedBox(height: 14),
             _label('STT 백엔드'),
             _chips<VoiceSttBackend>(
-              values: const [
+              values: [
                 VoiceSttBackend.auto,
                 VoiceSttBackend.gemini,
                 VoiceSttBackend.openai,
-                VoiceSttBackend.localWhisper,
-                VoiceSttBackend.windows,
+                if (Platform.isWindows) VoiceSttBackend.localWhisper,
+                if (Platform.isWindows) VoiceSttBackend.windows,
               ],
               selected: _sttBackend,
               label: (value) => switch (value) {
@@ -297,13 +358,18 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
                           setState(() => _inputDeviceId = value ?? ''),
                     ),
                     const SizedBox(height: 12),
-                    _deviceDropdown(
-                      label: '스피커/헤드폰 장치',
-                      value: outputId,
-                      devices: devices.outputs,
-                      onChanged: (value) =>
-                          setState(() => _outputDeviceId = value ?? ''),
-                    ),
+                    if (Platform.isAndroid)
+                      const Text(
+                        '기본 출력: 수화기 (기본) · 스피커폰 전환 가능 · 이어폰 연결 시 자동 전환',
+                      )
+                    else
+                      _deviceDropdown(
+                        label: '스피커/헤드폰 장치',
+                        value: outputId,
+                        devices: devices.outputs,
+                        onChanged: (value) =>
+                            setState(() => _outputDeviceId = value ?? ''),
+                      ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -447,11 +513,17 @@ class _DiscoveryStatus extends StatelessWidget {
     required this.discovery,
     required this.onRefresh,
     required this.onSync,
+    required this.onExport,
+    required this.onImport,
+    required this.onClear,
   });
 
   final DotsVoiceDiscoveryResult discovery;
   final VoidCallback onRefresh;
   final VoidCallback onSync;
+  final VoidCallback onExport;
+  final VoidCallback onImport;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -465,7 +537,9 @@ class _DiscoveryStatus extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '음성 팩: JP ${discovery.jpPacks.length}개 · KR ${discovery.krPacks.length}개',
+          discovery.hasVoicePacks
+              ? '모듈 활성화됨 (JP ${discovery.jpPacks.length}개 · KR ${discovery.krPacks.length}개)'
+              : '음성 팩 모듈 미설치 — 모듈을 불러오면 통화가 활성화됩니다',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
@@ -475,26 +549,46 @@ class _DiscoveryStatus extends StatelessWidget {
               : '발견된 폴더:\n${discovery.voicePackDirs.join('\n')}',
           style: const TextStyle(color: PeachTalkColors.textSecondary),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Documents 중계: ${discovery.relayDirPath}',
-          style: const TextStyle(color: PeachTalkColors.textSecondary),
-        ),
+        if (Platform.isWindows) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Documents 중계: ${discovery.relayDirPath}',
+            style: const TextStyle(color: PeachTalkColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
+            if (Platform.isWindows) OutlinedButton.icon(
               onPressed: onRefresh,
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('자동 재탐색'),
             ),
-            OutlinedButton.icon(
+            if (Platform.isWindows) OutlinedButton.icon(
               onPressed: onSync,
               icon: const Icon(Icons.sync_rounded),
               label: const Text('내 문서 중계 폴더에 동기화'),
             ),
+            if (Platform.isWindows)
+              OutlinedButton.icon(
+                onPressed: onExport,
+                icon: const Icon(Icons.archive_outlined),
+                label: const Text('폰 전송용 모듈 ZIP 내보내기'),
+              ),
+            if (Platform.isAndroid)
+              FilledButton.icon(
+                onPressed: onImport,
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('음성 팩 모듈 가져오기 (.zip / .msgpack)'),
+              ),
+            if (Platform.isAndroid && discovery.hasVoicePacks)
+              OutlinedButton.icon(
+                onPressed: onClear,
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: const Text('모듈 삭제'),
+              ),
           ],
         ),
       ],

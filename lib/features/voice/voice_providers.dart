@@ -21,6 +21,7 @@ final voiceAudioServiceProvider = Provider<VoiceAudioService>(
 final dotsVoiceBridgeProvider = Provider<DotsVoiceBridge>((ref) {
   final audioService = ref.watch(voiceAudioServiceProvider);
   return DotsVoiceBridge(
+    androidVoiceDirsLocator: audioService.getAndroidVoiceDirs,
     dpapiUnprotector: audioService.unprotectDpapi,
     runningProcessLocator: () =>
         audioService.findRunningProcessPath('DotsVoice.exe'),

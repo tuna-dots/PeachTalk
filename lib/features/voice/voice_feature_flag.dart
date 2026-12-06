@@ -5,4 +5,5 @@ const bool kVoiceCallEnabled = bool.fromEnvironment(
   defaultValue: false,
 );
 
-bool get isVoiceCallAvailable => kVoiceCallEnabled && Platform.isWindows;
+bool get isVoiceCallAvailable =>
+    kVoiceCallEnabled && (Platform.isWindows || Platform.isAndroid);

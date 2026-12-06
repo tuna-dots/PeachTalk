@@ -26,6 +26,16 @@ final class VoiceAudioDeviceList {
   final List<VoiceAudioDevice> outputs;
 }
 
+final class VoicePackImportResult {
+  const VoicePackImportResult({
+    required this.importedCount,
+    required this.targetDir,
+  });
+
+  final int importedCount;
+  final String targetDir;
+}
+
 final class VoiceSessionInfoEvent extends VoiceAudioEvent {
   const VoiceSessionInfoEvent({
     required this.inputName,
@@ -91,6 +101,11 @@ abstract interface class VoiceAudioService {
   Future<VoiceAudioDeviceList> listAudioDevices();
   Future<String?> unprotectDpapi(String base64Ciphertext);
   Future<String?> findRunningProcessPath(String executableName);
+  Future<String?> setSpeakerphone(bool enabled);
+  Future<List<String>> getAndroidVoiceDirs();
+  Future<VoicePackImportResult?> importVoicePackModule();
+  Future<int> clearVoicePackModule();
+  Future<String> recognizeNativeSpeech();
 
   Future<void> setMicMuted(bool muted);
 
@@ -120,7 +135,7 @@ final class PlatformVoiceAudioService implements VoiceAudioService {
   Stream<VoiceAudioEvent>? _events;
 
   @override
-  bool get isSupported => Platform.isWindows;
+  bool get isSupported => Platform.isWindows || Platform.isAndroid;
 
   @override
   Stream<VoiceAudioEvent> get events =>
@@ -180,6 +195,50 @@ final class PlatformVoiceAudioService implements VoiceAudioService {
       executableName,
     );
     return value == null || value.isEmpty ? null : value;
+  }
+
+  @override
+  Future<String?> setSpeakerphone(bool enabled) async {
+    if (!Platform.isAndroid) return null;
+    return _methodChannel.invokeMethod<String>(
+      'setSpeakerphone',
+      {'enabled': enabled},
+    );
+  }
+
+  @override
+  Future<List<String>> getAndroidVoiceDirs() async {
+    if (!Platform.isAndroid) return const [];
+    final values = await _methodChannel.invokeListMethod<String>(
+      'getAndroidVoiceDirs',
+    );
+    return values ?? const [];
+  }
+
+  @override
+  Future<VoicePackImportResult?> importVoicePackModule() async {
+    if (!Platform.isAndroid) return null;
+    final value = await _methodChannel.invokeMapMethod<String, dynamic>(
+      'importVoicePackModule',
+    );
+    if (value == null) return null;
+    return VoicePackImportResult(
+      importedCount: value['importedCount'] as int,
+      targetDir: value['targetDir'] as String,
+    );
+  }
+
+  @override
+  Future<int> clearVoicePackModule() async {
+    if (!Platform.isAndroid) return 0;
+    return await _methodChannel.invokeMethod<int>('clearVoicePackModule') ?? 0;
+  }
+
+  @override
+  Future<String> recognizeNativeSpeech() async {
+    if (!Platform.isAndroid) return '';
+    return await _methodChannel.invokeMethod<String>('recognizeNativeSpeech') ??
+        '';
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -29,6 +30,7 @@ final class VoiceCallState {
     this.language = VoiceLanguage.jp,
     this.micMuted = false,
     this.bargeInEnabled = true,
+    this.speakerphoneEnabled = false,
     this.micLevel = 0,
     this.playbackLevel = 0,
     this.entries = const <VoiceTurnEntry>[],
@@ -47,6 +49,7 @@ final class VoiceCallState {
   final VoiceLanguage language;
   final bool micMuted;
   final bool bargeInEnabled;
+  final bool speakerphoneEnabled;
   final double micLevel;
   final double playbackLevel;
   final List<VoiceTurnEntry> entries;
@@ -65,6 +68,7 @@ final class VoiceCallState {
     VoiceLanguage? language,
     bool? micMuted,
     bool? bargeInEnabled,
+    bool? speakerphoneEnabled,
     double? micLevel,
     double? playbackLevel,
     List<VoiceTurnEntry>? entries,
@@ -82,6 +86,7 @@ final class VoiceCallState {
     language: language ?? this.language,
     micMuted: micMuted ?? this.micMuted,
     bargeInEnabled: bargeInEnabled ?? this.bargeInEnabled,
+    speakerphoneEnabled: speakerphoneEnabled ?? this.speakerphoneEnabled,
     micLevel: micLevel ?? this.micLevel,
     playbackLevel: playbackLevel ?? this.playbackLevel,
     entries: List<VoiceTurnEntry>.unmodifiable(entries ?? this.entries),
@@ -162,6 +167,10 @@ final class VoiceCallController extends ChangeNotifier {
       final entries = await callLogStore.loadEntries(student.id);
       _setState(_state.copyWith(entries: entries));
       final settings = await credentialStore.loadVoiceSettings();
+      _setState(_state.copyWith(
+        speakerphoneEnabled:
+            Platform.isAndroid && settings.outputDeviceId == 'speaker',
+      ));
       final discovery = await bridge.discover(
         customDir: settings.customDotsVoiceDir,
       );
@@ -258,6 +267,7 @@ final class VoiceCallController extends ChangeNotifier {
   }
 
   Future<void> _transcribeAndReply(VoiceUtteranceEvent event) async {
+    var hasCloudSttKey = true;
     try {
       _setState(_state.copyWith(statusMessage: '음성을 인식하는 중…'));
       final ai = await credentialStore.loadSettings();
@@ -269,6 +279,8 @@ final class VoiceCallController extends ChangeNotifier {
               ai.byok.preset == ByokPreset.gemini
           ? ai.byok.apiKey
           : _discovery?.autoGeminiApiKey;
+      hasCloudSttKey = (openAiKey?.trim().isNotEmpty ?? false) ||
+          (geminiKey?.trim().isNotEmpty ?? false);
       final transcript = (await sttService.transcribeWav(
         event.wavBytes,
         preferredBackend: _settings?.sttBackend ?? VoiceSttBackend.auto,
@@ -285,6 +297,15 @@ final class VoiceCallController extends ChangeNotifier {
       await _addTeacherEntry(transcript);
       await _runReplyTurn(transcript);
     } on Object catch (error) {
+      if (Platform.isAndroid && !hasCloudSttKey) {
+        _setState(_state.copyWith(
+          phase: VoiceCallPhase.listening,
+          hasMic: true,
+          statusMessage:
+              'OpenAI/Gemini API 키가 없으면 하단의 음성 인식 버튼이나 채팅으로 말씀해 주세요.',
+        ));
+        return;
+      }
       _fail('음성을 알아듣지 못했습니다: $error');
     }
   }
@@ -331,6 +352,21 @@ final class VoiceCallController extends ChangeNotifier {
     }
     await audioService.setMicMuted(muted);
     _setState(_state.copyWith(micMuted: muted));
+  }
+
+  Future<void> toggleSpeakerphone() async {
+    final next = !_state.speakerphoneEnabled;
+    final outputName = await audioService.setSpeakerphone(next);
+    _setState(_state.copyWith(
+      speakerphoneEnabled: next,
+      activeOutputName: outputName ?? _state.activeOutputName,
+    ));
+  }
+
+  Future<void> recognizeWithAndroidNativeSpeech() async {
+    final text = await audioService.recognizeNativeSpeech();
+    final trimmed = text.trim();
+    if (trimmed.isNotEmpty) await sendTextTurn(trimmed);
   }
 
   Future<void> setLanguage(VoiceLanguage language) async {

@@ -373,6 +373,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final messages = widget.isTemporary
         ? temporarySession?.messages ?? const <Message>[]
         : messagesAsync.value ?? const <Message>[];
+    final hasVoiceModule =
+        ref.watch(dotsVoiceDiscoveryProvider).value?.hasVoicePacks ?? false;
     final autoVoiceEnabled = isVoiceCallAvailable &&
         !widget.isTemporary &&
         ref.watch(chatAutoVoiceStudentIdsProvider).contains(widget.studentId);
@@ -645,8 +647,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         actions: [
           if (isVoiceCallAvailable && !widget.isTemporary && student != null) ...[
             IconButton(
-              tooltip: autoVoiceEnabled ? '자동 음성 끄기' : '자동 음성 켜기',
-              onPressed: () {
+              tooltip: hasVoiceModule
+                  ? (autoVoiceEnabled ? '자동 음성 끄기' : '자동 음성 켜기')
+                  : '음성 팩 모듈이 설치되지 않아 통화가 비활성화되었습니다. 설정 > 음성 통화에서 모듈을 불러와 주세요.',
+              onPressed: !hasVoiceModule ? null : () {
                 final enable = !autoVoiceEnabled;
                 if (enable) {
                   _lastSpokenMessageId = latestStudentMessage?.id;
@@ -665,8 +669,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               ),
             ),
             IconButton(
-              tooltip: '실시간 음성 통화',
-              onPressed: () async {
+              tooltip: hasVoiceModule
+                  ? '실시간 음성 통화'
+                  : '음성 팩 모듈이 설치되지 않아 통화가 비활성화되었습니다. 설정 > 음성 통화에서 모듈을 불러와 주세요.',
+              onPressed: !hasVoiceModule ? null : () async {
                 await ref.read(chatAutoVoicePlayerProvider).stop();
                 if (!context.mounted) return;
                 await Navigator.of(context).push(
