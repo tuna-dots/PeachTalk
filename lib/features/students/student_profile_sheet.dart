@@ -17,6 +17,9 @@ Future<void> showStudentProfileSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+    ),
     backgroundColor: PeachTalkColors.surfaceWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -37,6 +40,7 @@ class StudentProfileSheet extends ConsumerStatefulWidget {
 }
 
 class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
+  final _scrollController = ScrollController();
   final _nameController = TextEditingController();
   final _statusController = TextEditingController();
   final _avatarController = TextEditingController();
@@ -65,6 +69,7 @@ class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _nameController.dispose();
     _statusController.dispose();
     _avatarController.dispose();
@@ -222,14 +227,18 @@ class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
     final lineCount = _memoryLineCount;
     final warning = lineCount > 15;
     return SafeArea(
-      child: SingleChildScrollView(
+      child: Scrollbar(
+        thumbVisibility: true,
+        controller: _scrollController,
+        child: SingleChildScrollView(
+          controller: _scrollController,
         padding: EdgeInsets.fromLTRB(
           24,
           20,
           24,
           24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: Column(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Stack(
@@ -454,6 +463,7 @@ class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

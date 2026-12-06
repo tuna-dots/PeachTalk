@@ -129,8 +129,8 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
         ),
       ]),
       content: SizedBox(
-        width: 680,
-        height: 610,
+        width: (MediaQuery.sizeOf(context).width - 48).clamp(280.0, 680.0),
+        height: (MediaQuery.sizeOf(context).height - 140).clamp(320.0, 610.0),
         child: summaries.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => const Center(child: Text('학생 목록을 불러오지 못했습니다.')),
@@ -238,32 +238,38 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
       ])),
       if (chosen.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 4, children: [
-          for (final student in chosen) InputChip(
-            avatar: StudentAvatar(name: student.name, avatarPath: student.avatarPath, radius: 11),
-            label: Text(student.name),
-            onDeleted: () => setState(() => _selected.remove(student.id)),
+        SizedBox(height: 36, child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final student in chosen) Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: InputChip(
+              avatar: StudentAvatar(name: student.name, avatarPath: student.avatarPath, radius: 11),
+              label: Text(student.name),
+              onDeleted: () => setState(() => _selected.remove(student.id)),
+            ),
           ),
-        ]),
+        ])),
       ],
       const SizedBox(height: 6),
-      Expanded(child: ListView.builder(
-        itemCount: filtered.length,
-        itemBuilder: (_, i) {
-          final student = filtered[i];
-          final selected = _selected.contains(student.id);
-          return CheckboxListTile(
-            value: selected,
-            controlAffinity: ListTileControlAffinity.leading,
-            secondary: StudentAvatar(name: student.name, avatarPath: student.avatarPath, radius: 19),
-            title: Text(student.name),
-            subtitle: Text([student.school, student.club].where((e) => e.isNotEmpty).join(' · ')),
-            onChanged: (value) {
-              if (value == true && _selected.length >= 8) return;
-              setState(() => value == true ? _selected.add(student.id) : _selected.remove(student.id));
-            },
-          );
-        },
+      Expanded(child: Scrollbar(
+        thumbVisibility: true,
+        child: ListView.builder(
+          itemCount: filtered.length,
+          itemBuilder: (_, i) {
+            final student = filtered[i];
+            final selected = _selected.contains(student.id);
+            return CheckboxListTile(
+              value: selected,
+              controlAffinity: ListTileControlAffinity.leading,
+              secondary: StudentAvatar(name: student.name, avatarPath: student.avatarPath, radius: 19),
+              title: Text(student.name),
+              subtitle: Text([student.school, student.club].where((e) => e.isNotEmpty).join(' · ')),
+              onChanged: (value) {
+                if (value == true && _selected.length >= 8) return;
+                setState(() => value == true ? _selected.add(student.id) : _selected.remove(student.id));
+              },
+            );
+          },
+        ),
       )),
       const SizedBox(height: 8),
       FilledButton.icon(

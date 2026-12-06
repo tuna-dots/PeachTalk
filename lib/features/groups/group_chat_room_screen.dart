@@ -302,6 +302,7 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
 
   Future<void> _showMembers(GroupChatRoom room, List<Student> members) async {
     final memory = TextEditingController(text: room.memoryText);
+    final scrollController = ScrollController();
     final defaultRelationships = buildDefaultRelationshipNotesForStudents(
       members,
     );
@@ -310,12 +311,20 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
           ? room.relationshipNotes
           : defaultRelationships,
     );
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
+        builder: (sheetContext) => SafeArea(
+          child: Scrollbar(
+            thumbVisibility: true,
+            controller: scrollController,
+            child: SingleChildScrollView(
+              controller: scrollController,
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 12,
           ),
@@ -333,11 +342,7 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (_) => StudentProfileSheet(studentId: student.id),
-                );
+                showStudentProfileSheet(context, student.id);
               },
             ),
           const Divider(),
@@ -464,11 +469,15 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
             },
           ),
           ]),
+            ),
+          ),
         ),
-      ),
-    );
-    memory.dispose();
-    relationships.dispose();
+      );
+    } finally {
+      scrollController.dispose();
+      memory.dispose();
+      relationships.dispose();
+    }
   }
 
   Widget _messages(List<Student> members, String? typingLabel) {

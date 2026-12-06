@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/launch_config.dart';
 import 'core/theme/peachtalk_theme.dart';
+import 'core/widgets/desktop_text_shortcuts.dart';
 import 'data/local/local_providers.dart';
 import 'data/sync/sync_providers.dart';
 import 'features/chat/chat_providers.dart';
@@ -26,6 +27,9 @@ class PeachTalkApp extends StatelessWidget {
       title: 'PeachTalk',
       debugShowCheckedModeBanner: false,
       theme: buildPeachTalkTheme(),
+      builder: (context, child) => DesktopTextShortcuts(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: switch (launchConfig) {
         PeachTalkLaunchConfig(chatStudentId: final studentId?) =>
           _StandaloneChatWindowShell(studentId: studentId),

@@ -10,6 +10,9 @@ Future<void> showTeacherProfileSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+    ),
     backgroundColor: PeachTalkColors.surfaceWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -28,6 +31,7 @@ class TeacherProfileSheet extends ConsumerStatefulWidget {
 }
 
 class _TeacherProfileSheetState extends ConsumerState<TeacherProfileSheet> {
+  final _scrollController = ScrollController();
   final _displayNameController = TextEditingController(text: '선생님');
   final _sharedNotesController = TextEditingController();
   bool _initialized = false;
@@ -35,6 +39,7 @@ class _TeacherProfileSheetState extends ConsumerState<TeacherProfileSheet> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _displayNameController.dispose();
     _sharedNotesController.dispose();
     super.dispose();
@@ -76,14 +81,18 @@ class _TeacherProfileSheetState extends ConsumerState<TeacherProfileSheet> {
     }
 
     return SafeArea(
-      child: SingleChildScrollView(
+      child: Scrollbar(
+        thumbVisibility: true,
+        controller: _scrollController,
+        child: SingleChildScrollView(
+          controller: _scrollController,
         padding: EdgeInsets.fromLTRB(
           24,
           24,
           24,
           24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: Column(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -146,6 +155,7 @@ class _TeacherProfileSheetState extends ConsumerState<TeacherProfileSheet> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );
