@@ -116,6 +116,7 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
   }
 
   Future<void> openRoom(String groupId) async {
+    await loadStudentHonorifics();
     _cancelAutoChatterTimer();
     _openGroupId = groupId;
     _consecutiveAutoBursts = 0;
@@ -175,6 +176,7 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
   }) async {
     final text = rawText.trim();
     if (text.isEmpty) return;
+    await loadStudentHonorifics();
     final room = await _findRoom(groupId);
     if (room == null) throw StateError('Group room not found: $groupId');
     final teacher = await _repository.getTeacherProfile();
@@ -290,6 +292,7 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
 
   Future<void> triggerAutonomousBanter(String groupId) async {
     if (_autoChatterRunning) return;
+    await loadStudentHonorifics();
     final room = await _findRoom(groupId);
     if (room == null) return;
     final members = await _loadMembers(room.memberStudentIds);
@@ -550,9 +553,11 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
     required List<GroupChatMessage> recent,
     bool autonomous = false,
   }) {
-    final relationshipNotes = room.relationshipNotes.trim().isNotEmpty
-        ? room.relationshipNotes.trim()
-        : buildDefaultRelationshipNotesForStudents(members);
+    final storedRelationshipNotes = room.relationshipNotes.trim();
+    final relationshipNotes = storedRelationshipNotes.isEmpty ||
+            isOutdatedBuiltInRelationshipNotes(storedRelationshipNotes)
+        ? buildDefaultRelationshipNotesForStudents(members)
+        : storedRelationshipNotes;
     final profiles = members.map((student) {
       return '''
 [학생]
@@ -576,6 +581,7 @@ ${room.memoryText}
 [서로 부르는 호칭 · 관계 지침]
 $relationshipNotes
 학생들끼리 부르는 호칭, 반말/존댓말, 선후배 관계는 블루 아카이브 공식 설정과 위 호칭·관계 지침을 최우선으로 철저히 지켜!
+각 멤버는 프로필에 지정된 고유한 어미와 말투를 유지하고, 장난스럽거나 차분한 반말을 모두 거친 "~냐?" 말투로 획일화하지 마.
 
 ${autonomous ? '선생님이 잠시 조용한 틈에, 단톡방 멤버들끼리 자연스럽게 잡담하거나 방금 하던 이야기를 이어서 서로 티키타카해. 선생님에게만 묻지 말고 멤버들끼리 서로 이름 부르며 2~4마디 떠들어. 전원 출석부 금지!' : '선생님이 말하면 정말 관심 있거나 반응할 법한 1~3명만 답한다. 조용하거나 내성적인 학생은 직접 지목되거나 자극받지 않는 한 침묵한다. 선생님이 @이름 또는 이름으로 부르면 그 학생이 먼저 답하고, 관련 있을 때만 다른 0~2명이 자연스럽게 끼어든다.'}
 절대 참여자 전원이 돌아가며 한 마디씩 출석부처럼 대답하지 마!

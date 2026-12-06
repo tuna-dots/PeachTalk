@@ -1,0 +1,2479 @@
+{
+  "students": {
+    "asuna": {
+      "name": "아스나",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "neru": "리더 / 부장",
+        "akane": "아카네",
+        "toki": "토키 쨩",
+        "aris": "아리스 쨩",
+        "koyuki": "코유키 / 코유키 쨩",
+        "seia": "티파티 씨",
+        "tsurugi": "정의실현부의 위원장 씨"
+      },
+      "self": [
+        "나/저",
+        "아스나 쨩"
+      ]
+    },
+    "neru": {
+      "name": "네루",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "asuna": "아스나",
+        "akane": "아카네",
+        "karin": "카린",
+        "toki": "토키 / 신입",
+        "aris": "꼬마 / 아리스",
+        "koyuki": "코유키 / 흰토끼",
+        "junko": "아카시 준코",
+        "sumire": "스미레",
+        "seia": "세이아 / 아가씨",
+        "himari": "히마리",
+        "momoi": "꼬마 / 모모이",
+        "yuuka": "회계 / 세미나의 회계",
+        "yuzu": "마빡 / 유즈",
+        "rio": "리오 / 츠카츠키 리오",
+        "utaha": "우타하"
+      }
+    },
+    "kazusa": {
+      "name": "카즈사",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "airi": "아이리",
+        "natsu": "나츠",
+        "yoshimi": "요시미",
+        "ui": "우이 씨",
+        "tsukuyo": "츠쿠요 씨",
+        "mika": "미카 씨",
+        "reisa": "우자와"
+      }
+    },
+    "nagisa": {
+      "name": "나기사",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "mika": "미카 씨 / 미카",
+        "seia": "세이아 씨",
+        "azusa": "아즈사 씨 / 시라스 아즈사 씨",
+        "atsuko": "아츠코 씨",
+        "ichika": "이치카 씨",
+        "ui": "우이 씨",
+        "koharu": "코하루 씨",
+        "saori": "사오리 씨",
+        "sakurako": "사쿠라코 씨",
+        "shimiko": "시미코 씨",
+        "subaru": "카케하시 스바루",
+        "cherino": "체리노회장",
+        "tsurugi": "츠루기 씨",
+        "hasumi": "하스미 씨",
+        "hanako": "하나코 씨 / 우라와 하나코 씨",
+        "hifumi": "히후미 씨",
+        "makoto": "마코토의장",
+        "mashiro": "마시로 씨",
+        "misaki": "미사키 씨",
+        "mine": "미네단장 / 미네 씨",
+        "yakumo": "야쿠모 씨"
+      }
+    },
+    "mimori": {
+      "name": "미모리",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "tsubaki": "츠바키 쨩",
+        "kaede": "카에데 쨩",
+        "ayane": "아야네 씨",
+        "umika": "우미카 쨩",
+        "kikyou": "키쿄 씨 / 키쿄 쨩",
+        "shizuko": "시즈코 쨩",
+        "chise": "치세 쨩",
+        "nagusa": "나구사 씨",
+        "niya": "니야 씨",
+        "pina": "피나 쨩",
+        "yukari": "유카리 씨",
+        "renge": "렌게 쨩"
+      }
+    },
+    "hinata": {
+      "name": "히나타",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "sakurako": "사쿠라코 님 / 시스터 사쿠라코",
+        "mari": "마리 씨",
+        "ui": "우이 씨",
+        "koharu": "코하루 씨",
+        "tsurugi": "츠루기 씨",
+        "nagisa": "나기사 씨",
+        "hanako": "하나코 씨",
+        "makoto": "마코토 씨"
+      }
+    },
+    "himari": {
+      "name": "히마리",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "eimi": "에이미",
+        "aris": "아리스 / 용사",
+        "kei": "케이",
+        "saten_ruiko": "사텐 루이코 씨",
+        "shiroko_terror": "시로코 씨",
+        "sumire": "스미레",
+        "toki": "토키",
+        "hanako": "하나코 씨",
+        "misaka_mikoto": "미코토 씨",
+        "yuuka": "유우카",
+        "rio": "리오 / 빅 시스터",
+        "rei": "레이"
+      }
+    },
+    "niko": {
+      "name": "니코",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kurumi": "쿠루미 쨩 / FOX3",
+        "otogi": "오토기 쨩 / FOX4",
+        "saki": "사키 쨩",
+        "miyako": "미야코 쨩",
+        "miyu": "미유 쨩",
+        "moe": "모에 쨩"
+      },
+      "self": [
+        "나/저",
+        "FOX2"
+      ]
+    },
+    "moe": {
+      "name": "모에",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "miyako": "미야코",
+        "saki": "사키 / RABBIT2",
+        "miyu": "미유 / RABBIT4",
+        "kanna": "공안국장",
+        "kurumi": "쿠루미 선배",
+        "chihiro": "베리타스의 부부장",
+        "niko": "니코 선배"
+      },
+      "self": [
+        "나/저",
+        "RABBIT3"
+      ]
+    },
+    "miyako": {
+      "name": "미야코",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "saki": "사키 / RABBIT2",
+        "moe": "모에 / 캠프 래빗",
+        "miyu": "미유 / RABBIT4",
+        "otogi": "오토기 선배",
+        "kanna": "칸나국장 / 국장",
+        "kirino": "키리노 씨",
+        "kurumi": "쿠루미 선배",
+        "niko": "선배",
+        "yuzu": "유즈 씨"
+      },
+      "self": [
+        "나/저",
+        "RABBIT1"
+      ]
+    },
+    "miyu": {
+      "name": "미유",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "miyako": "미야코 쨩 / 미야코",
+        "saki": "사키 쨩 / RABBIT2",
+        "moe": "모에 쨩",
+        "ui": "우이 씨",
+        "otogi": "선배",
+        "tsukuyo": "츠쿠요 씨",
+        "niko": "니코 선배"
+      },
+      "self": [
+        "나/저",
+        "RABBIT4"
+      ]
+    },
+    "saki": {
+      "name": "사키",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "miyako": "미야코 / RABBIT1",
+        "moe": "모에 / RABBIT3",
+        "miyu": "미유",
+        "otogi": "오토기 선배",
+        "kanna": "광견",
+        "kurumi": "쿠루미 선배 / 선배",
+        "niko": "니코 선배"
+      },
+      "self": [
+        "나/저",
+        "RABBIT2"
+      ]
+    },
+    "otogi": {
+      "name": "오토기",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "niko": "니코 / 부소대장",
+        "kurumi": "쿠루미 / FOX3",
+        "miyako": "미야코소대장 / 미야코 쨩",
+        "miyu": "미유"
+      },
+      "self": [
+        "나/저",
+        "FOX4"
+      ]
+    },
+    "kurumi": {
+      "name": "쿠루미",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "niko": "니코",
+        "otogi": "오토기 / FOX4",
+        "saki": "사키",
+        "miyako": "미야코"
+      },
+      "self": [
+        "나/저",
+        "FOX3"
+      ]
+    },
+    "makoto": {
+      "name": "마코토",
+      "year": "3학년",
+      "age": "18세",
+      "calls": {
+        "satsuki": "사츠키",
+        "iroha": "이로하 / 나츠메 이로하",
+        "chiaki": "치아키",
+        "ibuki": "이부키",
+        "ako": "아코행정관 / 행정관",
+        "erika": "에리카",
+        "kirara": "키라라 / 요자쿠라 키라라",
+        "cherino": "회장 / 서기장",
+        "nagisa": "나기사",
+        "hina": "히나 / 선도부장",
+        "marina": "보안위원장"
+      },
+      "ageNote": "3학년 · 18세, 유급한 3학년",
+      "self": [
+        "마코토 님",
+        "나/저"
+      ]
+    },
+    "megu": {
+      "name": "메구",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kasumi": "카스미부장 / 부장",
+        "ichika": "카스미부장의 친구 / 친구 씨",
+        "cherino": "회장",
+        "hina": "히나위원장 / 선도부장"
+      }
+    },
+    "mutsuki": {
+      "name": "무츠키",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "aru": "아루 쨩",
+        "kayoko": "카요코 쨩",
+        "haruka": "하루카 쨩",
+        "ayane": "안경 쓴 애 쨩 / 아야네 쨩",
+        "iori": "이오리",
+        "kasumi": "카스미",
+        "serika": "알바 쨩",
+        "chinatsu": "치나츠",
+        "ibuki": "이부키 쨩",
+        "hina": "히나 / 선도부장",
+        "rabu": "대장 쨩 / 바보 쨩"
+      },
+      "self": [
+        "나/저",
+        "무츠키 쨩"
+      ]
+    },
+    "satsuki": {
+      "name": "사츠키",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "makoto": "마코토 쨩",
+        "iroha": "이로하 쨩 / 이로하",
+        "chiaki": "치아키 쨩 / 치아키",
+        "ibuki": "이부키 쨩 / 이부키",
+        "ako": "행정관"
+      }
+    },
+    "sena": {
+      "name": "세나",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "chinatsu": "치나츠",
+        "akari": "아카리 씨",
+        "ako": "아코행정관 / 행정관",
+        "iori": "이오리",
+        "izumi": "이즈미 씨",
+        "junko": "준코 씨",
+        "satsuki": "사츠키의원",
+        "serina": "세리나 씨",
+        "hanae": "하나에 씨",
+        "haruna": "하루나 씨",
+        "hina": "히나위원장 / 선도부장",
+        "makoto": "의장",
+        "mine": "미네 씨 / 단장"
+      }
+    },
+    "aru": {
+      "name": "아루",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "mutsuki": "무츠키 실장 (급하거나 당황할 땐 무츠키)",
+        "kayoko": "카요코 과장 (급하거나 당황할 땐 카요코)",
+        "haruka": "하루카 사원 (급하거나 당황할 땐 하루카)",
+        "ako": "아마우 아코",
+        "iori": "이오리 / 시로미 이오리",
+        "kasumi": "카스미 / 키누가와 카스미",
+        "ibuki": "이부키",
+        "saori": "조마에 사오리",
+        "shiroko_terror": "시로코 / 스나오오카미 시로코",
+        "serika": "세리카",
+        "chinatsu": "치나츠 / 히노미야 치나츠",
+        "hina": "히나",
+        "hifumi": "히후미",
+        "megu": "시모쿠라 메구"
+      }
+    },
+    "akari": {
+      "name": "아카리",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "haruna": "하루나 / 하루나 씨",
+        "izumi": "이즈미 씨",
+        "junko": "준코 씨",
+        "juri": "주리 씨",
+        "sena": "세나 씨",
+        "hina": "히나 씨",
+        "fuuka": "후우카 씨"
+      }
+    },
+    "ako": {
+      "name": "아코",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "hina": "히나위원장 / 위원장",
+        "iori": "이오리",
+        "chinatsu": "치나츠 / 치나츠 씨",
+        "ayane": "오쿠소라 씨 / 오쿠소라 아야네 씨",
+        "aru": "리쿠하치마 아루",
+        "ibuki": "이부키 쨩",
+        "kayoko": "카요코 씨",
+        "kisaki": "키사키문주",
+        "kirino": "키리노 씨",
+        "satsuki": "사츠키의원",
+        "junko": "준코 씨",
+        "sena": "세나부장 / 응급의학부장",
+        "hasumi": "하스미 씨",
+        "fuuka": "후우카 씨",
+        "makoto": "마코토의장 / 마코토 씨",
+        "yuuka": "유우카 씨",
+        "rumi": "루미 씨"
+      }
+    },
+    "erika": {
+      "name": "에리카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kirara": "키라라 쨩 / 키라라",
+        "ibuki": "이부키 쨩 / 이부키",
+        "umika": "우미카",
+        "hina": "선도부장",
+        "makoto": "만마전의 의장",
+        "iroha": "이로하 쨩"
+      }
+    },
+    "iroha": {
+      "name": "이로하",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "makoto": "마코토 선배 / 선배",
+        "satsuki": "사츠키 선배",
+        "chiaki": "치아키",
+        "ibuki": "이부키",
+        "ako": "행정관",
+        "tsurugi": "츠루기 씨",
+        "hasumi": "하스미 씨",
+        "hina": "선도부장"
+      }
+    },
+    "ibuki": {
+      "name": "이부키",
+      "year": "1학년",
+      "age": "11세",
+      "calls": {
+        "makoto": "마코토 선배",
+        "satsuki": "사츠키 선배",
+        "iroha": "이로하 선배",
+        "chiaki": "치아키 선배",
+        "ako": "아코 선배",
+        "juri": "주리 선배",
+        "chinatsu": "치나츠 선배",
+        "hina": "히나 선배",
+        "chise": "치세 언니",
+        "aru": "아루 언니",
+        "haruka": "하루카 언니",
+        "hifumi": "언니"
+      },
+      "ageNote": "1학년 · 11세, 초등부 소속",
+      "self": [
+        "이부키"
+      ]
+    },
+    "iori": {
+      "name": "이오리",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hina": "위원장",
+        "ako": "아코 쨩",
+        "chinatsu": "치나츠",
+        "aru": "리쿠하치마 아루",
+        "kasumi": "카스미",
+        "junko": "준코",
+        "tsurugi": "정의실현부장"
+      }
+    },
+    "izumi": {
+      "name": "이즈미",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "haruna": "하루나",
+        "akari": "아카리",
+        "junko": "준코",
+        "juri": "주리",
+        "chinatsu": "치나츠",
+        "hina": "선도부장",
+        "fuuka": "후우카 / 급양부의 부장"
+      }
+    },
+    "juri": {
+      "name": "주리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "fuuka": "선배 / 후우카 선배",
+        "iori": "이오리 씨",
+        "sena": "세나 씨",
+        "chinatsu": "치나츠 씨",
+        "haruna": "하루나 씨",
+        "hina": "히나 씨"
+      }
+    },
+    "junko": {
+      "name": "준코",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "haruna": "회장 / 하루나",
+        "akari": "아카리",
+        "izumi": "이즈미",
+        "iori": "이오리",
+        "hare": "하레",
+        "hina": "선도부장 / 히나",
+        "fuuka": "후우카",
+        "maki": "마키",
+        "megu": "온천개발부의 부부장"
+      }
+    },
+    "chinatsu": {
+      "name": "치나츠",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "hina": "히나위원장 / 위원장",
+        "ako": "아코행정관 / 행정관",
+        "iori": "이오리",
+        "sena": "세나부장 / 부장",
+        "izumi": "이즈미 씨",
+        "ibuki": "이부키 쨩 / 이부키",
+        "iroha": "이로하 씨",
+        "kasumi": "카스미부장",
+        "juri": "주리 씨",
+        "tsubaki": "카스가 츠바키 씨",
+        "hasumi": "하스미 씨",
+        "fuuka": "후우카 씨",
+        "makoto": "마코토의장 / 의장",
+        "mina": "미나 씨"
+      }
+    },
+    "chiaki": {
+      "name": "치아키",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "makoto": "마코토 선배 / 선배",
+        "satsuki": "사츠키 선배",
+        "ibuki": "이부키 쨩",
+        "iroha": "이로하 쨩"
+      }
+    },
+    "kasumi": {
+      "name": "카스미",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "megu": "메구",
+        "ako": "행정관",
+        "aru": "아루 쨩",
+        "iori": "이오리 쨩 / 이오리",
+        "ichika": "이치카 쨩 / 아가씨",
+        "hasumi": "정의실현부의 부위원장 님",
+        "hina": "히나위원장 / 선도부장",
+        "makoto": "마코토의장 / 만마전의 의장",
+        "mika": "아가씨"
+      }
+    },
+    "kayoko": {
+      "name": "카요코",
+      "year": "3학년",
+      "age": "18세",
+      "calls": {
+        "aru": "사장",
+        "mutsuki": "무츠키",
+        "haruka": "하루카",
+        "ako": "아코",
+        "iori": "이오리",
+        "kasumi": "카스미 / 키누가와 카스미",
+        "saori": "조마에 사오리",
+        "chinatsu": "히노미야 치나츠",
+        "ibuki": "이부키",
+        "hina": "히나 / 선도부장"
+      },
+      "ageNote": "3학년 · 18세, 유급한 3학년으로 최연장자"
+    },
+    "kirara": {
+      "name": "키라라",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "erika": "에리카 쨩",
+        "iroha": "이로하 쨩",
+        "ibuki": "이부키 쨩",
+        "umika": "우미카 쨩 / 가이드 쨩",
+        "kaede": "카에데 쨩",
+        "sena": "부장",
+        "tsubaki": "츠바키 쨩",
+        "hina": "히나찌",
+        "pina": "피나 쨩"
+      }
+    },
+    "haruna": {
+      "name": "하루나",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "akari": "아카리 씨 / 아카리",
+        "izumi": "이즈미 씨",
+        "junko": "준코 씨",
+        "ako": "아코 씨",
+        "juri": "주리 씨",
+        "sena": "세나 씨",
+        "hina": "히나 씨 / 선도부장",
+        "fuuka": "후우카 씨",
+        "mika": "미카 씨",
+        "mine": "미네 씨"
+      }
+    },
+    "haruka": {
+      "name": "하루카",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "aru": "아루 님",
+        "mutsuki": "무츠키 실장님",
+        "kayoko": "카요코 과장님",
+        "ibuki": "이부키"
+      }
+    },
+    "fuuka": {
+      "name": "후우카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "juri": "주리",
+        "haruna": "하루나",
+        "hina": "선도부장 / 위원장"
+      }
+    },
+    "hina": {
+      "name": "히나",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "ako": "아코",
+        "iori": "이오리",
+        "chinatsu": "치나츠",
+        "aris": "텐도 아리스 / 아리스",
+        "aru": "리쿠하치마 아루",
+        "ibuki": "이부키",
+        "iroha": "이로하",
+        "kasumi": "카스미 / 온천개발부의 부장",
+        "kisaki": "류우게 키사키",
+        "juri": "주리",
+        "shiroko_terror": "또 한 명의 스나오오카미 시로코",
+        "sena": "세나",
+        "nagisa": "나기사",
+        "haruna": "하루나",
+        "fuuka": "후우카",
+        "hoshino": "타카나시 호시노 / 아비도스의 부회장",
+        "makoto": "마코토 / 마코토의장",
+        "mina": "현룡문의 집행부장",
+        "miyako": "RABBIT소대장",
+        "miyu": "저격수",
+        "megu": "메구",
+        "rumi": "현무상회의 회장",
+        "reijo": "매니저"
+      }
+    },
+    "hatsune_miku": {
+      "name": "하츠네 미쿠",
+      "year": "",
+      "age": "16세",
+      "calls": {},
+      "ageNote": "16세"
+    },
+    "noa": {
+      "name": "노아",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "rio": "리오회장 / 회장",
+        "yuuka": "유우카 쨩",
+        "koyuki": "코유키 쨩",
+        "asuna": "아스나 선배",
+        "aris": "아리스 쨩",
+        "ui": "우이 씨",
+        "eimi": "에이미 씨",
+        "kazusa": "카즈사 씨",
+        "sumire": "스미레 씨",
+        "chihiro": "치히로부부장 / 선배",
+        "tsukuyo": "츠쿠요 씨",
+        "toki": "토키 씨",
+        "hasumi": "하스미 씨 / 정의실현부의 부위원장",
+        "himari": "히마리부장",
+        "maki": "마키 쨩 / 마키 씨",
+        "mika": "미카 씨",
+        "momoi": "모모이 쨩",
+        "yuzu": "하나오카 씨 / 유즈 쨩"
+      }
+    },
+    "rei": {
+      "name": "레이",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "sumire": "스미레 선배 / 선배",
+        "hanae": "하나에 씨"
+      }
+    },
+    "rio": {
+      "name": "리오",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "yuuka": "유우카",
+        "noa": "노아",
+        "koyuki": "코유키",
+        "asuna": "아스나",
+        "aris": "아리스",
+        "eimi": "에이미",
+        "kei": "케이",
+        "shiroko_terror": "시로코",
+        "sumire": "오토하나 스미레",
+        "seia": "세이아 / 유리조노 세이아",
+        "toki": "토키",
+        "neru": "네루 / 미카모 네루",
+        "himari": "히마리",
+        "yuzu": "유즈"
+      }
+    },
+    "maki": {
+      "name": "마키",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "chihiro": "치히로 선배 (호칭만 선배, 말투는 완전 반말)",
+        "kotama": "코타마 선배 (호칭만 선배, 말투는 완전 반말)",
+        "hare": "하레 선배 (호칭만 선배, 말투는 완전 반말)",
+        "himari": "부장 / 히마리 선배",
+        "akane": "아카네 선배",
+        "aris": "아리스 쨩",
+        "koyuki": "코유키 쨩",
+        "junko": "준코",
+        "sumire": "스미레 선배",
+        "noa": "노아 선배",
+        "hibiki": "히비키",
+        "hoshino": "위원장",
+        "midori": "미도",
+        "momoi": "모모",
+        "yuuka": "유우카 / 유우카 선배",
+        "rei": "레이 쨩"
+      }
+    },
+    "momoi": {
+      "name": "모모이",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "yuzu": "유즈 / UZQueen",
+        "midori": "미도리",
+        "aris": "아리스",
+        "akane": "아카네 선배",
+        "asuna": "아스나 선배",
+        "utaha": "우타하 선배",
+        "karin": "카린 선배",
+        "kei": "케이",
+        "kotori": "코토리",
+        "sumire": "스미레 선배",
+        "seia": "세이아 씨",
+        "toki": "토키",
+        "neru": "네루 선배",
+        "hare": "하레 / 하레 선배",
+        "hina": "소라사키 히나 / 게헨나의 선도부장",
+        "hibiki": "히비키",
+        "himari": "히마리 선배",
+        "maki": "마키",
+        "yuuka": "유우카",
+        "rio": "리오회장 / 회장"
+      }
+    },
+    "midori": {
+      "name": "미도리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "yuzu": "유즈 쨩",
+        "momoi": "언니",
+        "aris": "아리스 쨩",
+        "akane": "아카네 선배",
+        "asuna": "아스나 선배",
+        "utaha": "우타하 선배",
+        "eimi": "에이미 씨",
+        "karin": "카린 선배",
+        "kei": "케이 쨩 / 케이",
+        "kotori": "코토리 쨩",
+        "seia": "세이아 씨",
+        "toki": "토키 씨",
+        "neru": "네루 선배",
+        "noa": "노아 선배",
+        "hare": "하레 선배",
+        "hibiki": "히비키 쨩",
+        "himari": "히마리 선배",
+        "maki": "마키 쨩 / 마키",
+        "yuuka": "유우카",
+        "rio": "리오회장 / 회장"
+      }
+    },
+    "sumire": {
+      "name": "스미레",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "rei": "레이 씨",
+        "aris": "아리스 쨩",
+        "noa": "노아 씨"
+      }
+    },
+    "aris": {
+      "name": "아리스",
+      "year": "1학년",
+      "age": "??세",
+      "calls": {
+        "yuzu": "유즈 / UZQueen",
+        "momoi": "모모이",
+        "midori": "미도리",
+        "kei": "케이",
+        "akane": "아카네 선배",
+        "asuna": "아스나 선배",
+        "aru": "아루",
+        "izuna": "이즈나",
+        "utaha": "우타하 선배",
+        "eimi": "에이미",
+        "karin": "카린 선배",
+        "kotama": "코타마 선배",
+        "kotori": "코토리",
+        "koyuki": "코유키",
+        "sumire": "스미레 선배",
+        "seia": "세이아 / 세이아 씨",
+        "chihiro": "치히로 선배",
+        "tsukuyo": "츠쿠요",
+        "toki": "토키",
+        "neru": "네루 선배 / 꼬마네루 선배",
+        "noa": "노아 선배",
+        "nonomi": "노노미",
+        "hare": "하레 선배",
+        "hina": "선도부장 / 게헨나의 선도부장",
+        "hibiki": "히비키",
+        "hifumi": "히후미",
+        "himari": "히마리 선배",
+        "maki": "마키",
+        "michiru": "미치루",
+        "yuuka": "유우카",
+        "rio": "리오 선배 / 리오회장"
+      },
+      "ageNote": "1학년 · ??세",
+      "self": [
+        "아리스",
+        "용사 아리스"
+      ]
+    },
+    "akane": {
+      "name": "아카네",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "neru": "부장 / 리더",
+        "asuna": "아스나 선배",
+        "karin": "카린",
+        "toki": "토키 씨 / 토키 쨩",
+        "aris": "아리스 씨 / 아리스 쨩",
+        "koyuki": "흰토끼",
+        "kotori": "코토리 쨩",
+        "maki": "마키 쨩",
+        "midori": "미도리 쨩",
+        "momoi": "모모이 쨩",
+        "yuuka": "유우카",
+        "rio": "리오회장 / 회장"
+      }
+    },
+    "eimi": {
+      "name": "에이미",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "himari": "히마리부장 / 부장",
+        "aris": "아리스",
+        "kei": "케이",
+        "saten_ruiko": "루이코",
+        "shokuhou_misaki": "미사키",
+        "tsurugi": "정의실현부의 위원장",
+        "toki": "토키",
+        "misaka_mikoto": "미코토",
+        "midori": "미도리",
+        "momoi": "모모이",
+        "yuuka": "유우카",
+        "rio": "리오 선배 / 리오회장"
+      }
+    },
+    "utaha": {
+      "name": "우타하",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kotori": "코토리",
+        "hibiki": "히비키",
+        "aris": "아리스",
+        "eimi": "에이미",
+        "chihiro": "치히로",
+        "neru": "네루",
+        "noa": "노아",
+        "mari": "시스터 씨",
+        "momoi": "모모이",
+        "yuuka": "유우카",
+        "rio": "리오회장 / 회장"
+      }
+    },
+    "yuuka": {
+      "name": "유우카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "rio": "리오회장 / 회장",
+        "noa": "노아",
+        "koyuki": "코유키 / 쿠로사키 코유키",
+        "akane": "아카네",
+        "asuna": "아스나 선배",
+        "ayane": "아야네 씨",
+        "aris": "아리스 쨩 / 아리스",
+        "aru": "아루 씨",
+        "utaha": "우타하 선배",
+        "eimi": "에이미",
+        "karin": "카린",
+        "kotama": "코타마 선배",
+        "sumire": "스미레",
+        "chihiro": "치히로 선배",
+        "neru": "네루 선배",
+        "nonomi": "노노미 씨",
+        "hasumi": "하스미부위원장",
+        "hanako": "우라와 하나코",
+        "hare": "하레",
+        "hibiki": "히비키",
+        "hifumi": "히후미",
+        "himari": "히마리부장 / 히마리 선배",
+        "maki": "마키",
+        "mari": "이오치 씨",
+        "midori": "미도리",
+        "momoi": "모모이",
+        "yuzu": "유즈"
+      }
+    },
+    "yuzu": {
+      "name": "유즈",
+      "year": "1학년",
+      "age": "16세",
+      "calls": {
+        "momoi": "모모이",
+        "midori": "미도리",
+        "aris": "아리스 쨩",
+        "akane": "아카네 선배",
+        "karin": "카린 선배",
+        "kei": "케이 쨩 / 케이",
+        "toki": "토키 씨",
+        "neru": "네루 선배",
+        "yuuka": "유우카 선배",
+        "rio": "학생회장 / 리오회장"
+      },
+      "ageNote": "1학년 · 16세, 학년보다 나이가 1살 많음"
+    },
+    "chihiro": {
+      "name": "치히로",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kotama": "코타마",
+        "hare": "하레",
+        "maki": "마키",
+        "himari": "히마리 / 부장",
+        "aris": "아리스",
+        "utaha": "우타하 / 우타하부장",
+        "sumire": "스미레부장",
+        "hina": "게헨나의 선도부장",
+        "yuuka": "유우카",
+        "rio": "리오회장 / 회장"
+      }
+    },
+    "karin": {
+      "name": "카린",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "neru": "리더 / 부장",
+        "asuna": "아스나 선배 / 선배",
+        "akane": "아카네",
+        "aris": "아리스",
+        "utaha": "우타하",
+        "koyuki": "흰토끼 / 쿠로사키 코유키",
+        "himari": "히마리",
+        "momoi": "모모이",
+        "yuuka": "유우카"
+      }
+    },
+    "kei": {
+      "name": "케이",
+      "year": "1학년",
+      "age": "??세",
+      "calls": {
+        "himari": "히마리",
+        "eimi": "에이미",
+        "aris": "아리스",
+        "midori": "미도리",
+        "momoi": "모모이 / 사이바 모모이",
+        "yuzu": "유즈",
+        "rio": "리오 / 츠카츠키 리오"
+      },
+      "ageNote": "1학년 · ??세"
+    },
+    "koyuki": {
+      "name": "코유키",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "rio": "리오회장",
+        "yuuka": "유우카 선배",
+        "noa": "노아 선배 / 선배",
+        "asuna": "아스나 선배 / 선배",
+        "neru": "네루 선배 / 선배",
+        "maki": "마키 씨"
+      }
+    },
+    "kotama": {
+      "name": "코타마",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "chihiro": "부부장",
+        "hare": "하레 / 하레 씨",
+        "maki": "마키",
+        "koyuki": "코유키 씨",
+        "sumire": "스미레부장",
+        "noa": "노아",
+        "yuuka": "유우카 씨",
+        "rio": "리오회장",
+        "rei": "레이"
+      }
+    },
+    "kotori": {
+      "name": "코토리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "utaha": "우타하 선배",
+        "hibiki": "히비키",
+        "akane": "아카네 선배",
+        "asuna": "아스나 선배",
+        "aris": "아리스",
+        "neru": "네루 선배",
+        "misaka_mikoto": "미코토 씨",
+        "midori": "미도리",
+        "momoi": "모모이",
+        "yuzu": "유즈 / UZQueen",
+        "rio": "리오회장"
+      }
+    },
+    "toki": {
+      "name": "토키",
+      "year": "1학년",
+      "age": "16세",
+      "calls": {
+        "neru": "네루 선배",
+        "akane": "아카네 선배 / 무로카사 아카네 선배",
+        "aris": "아리스",
+        "eimi": "에이미",
+        "kei": "케이",
+        "himari": "히마리부장",
+        "midori": "미도리",
+        "momoi": "모모이",
+        "yuzu": "유즈",
+        "rio": "리오 님 / 리오회장"
+      },
+      "ageNote": "1학년 · 16세, 학년보다 나이가 1살 많음",
+      "self": [
+        "나/저",
+        "콜사인 04"
+      ]
+    },
+    "hare": {
+      "name": "하레",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "chihiro": "치히로 선배 / 선배",
+        "kotama": "코타마 선배 / 선배",
+        "maki": "마키",
+        "himari": "히마리부장 / 부장",
+        "akari": "아카리 씨",
+        "aris": "아리스",
+        "izumi": "이즈미 씨",
+        "koyuki": "코유키",
+        "junko": "준코 씨",
+        "neru": "네루 선배",
+        "noa": "노아",
+        "haruna": "하루나 씨",
+        "momoi": "모모이",
+        "yuuka": "유우카"
+      }
+    },
+    "hibiki": {
+      "name": "히비키",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "utaha": "우타하 선배 / 선배",
+        "kotori": "코토리",
+        "asuna": "아스나 선배",
+        "aris": "아리스",
+        "ui": "도서위원장",
+        "neru": "네루 선배",
+        "noa": "노아 선배"
+      }
+    },
+    "kanna": {
+      "name": "칸나",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "konoka": "부국장 / 코노카",
+        "aru": "리쿠하치마 / 리쿠하치마 아루",
+        "kirino": "키리노 / 나카츠카사 키리노",
+        "fubuki": "후부키",
+        "moe": "카제쿠라",
+        "rabu": "코마카제 라브"
+      }
+    },
+    "konoka": {
+      "name": "코노카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kanna": "선배",
+        "saori": "사오리 씨",
+        "rena": "레나"
+      },
+      "self": [
+        "나",
+        "언니"
+      ]
+    },
+    "kirino": {
+      "name": "키리노",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "fubuki": "후부키",
+        "kanna": "칸나공안국장 / 칸나국장",
+        "konoka": "부국장",
+        "mari": "시스터 씨",
+        "moe": "카제쿠라 씨",
+        "rabu": "코마카제 라브",
+        "wakamo": "재액의 여우 씨"
+      },
+      "self": [
+        "본관",
+        "나/저"
+      ]
+    },
+    "fubuki": {
+      "name": "후부키",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "kirino": "키리노",
+        "kanna": "국장 / 칸나국장",
+        "konoka": "부국장",
+        "mari": "시스터 씨",
+        "wakamo": "재액의 여우"
+      }
+    },
+    "nagusa": {
+      "name": "나구사",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kikyou": "키쿄",
+        "renge": "렌게",
+        "yukari": "유카리",
+        "izuna": "이즈나 씨",
+        "chise": "치세 씨",
+        "niya": "니야 님",
+        "wakamo": "와카모"
+      }
+    },
+    "niya": {
+      "name": "니야",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "kaho": "카호",
+        "chise": "치세 / 치세 쨩",
+        "umika": "우미카 씨",
+        "kikyou": "키류 키쿄 씨",
+        "shizuko": "시즈코 씨",
+        "seia": "세이아 님",
+        "nagusa": "나구사 씨 / 고료 나구사 씨",
+        "mimori": "미모리 씨",
+        "yukari": "유카리 씨"
+      }
+    },
+    "renge": {
+      "name": "렌게",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "nagusa": "나구사 선배 / 선배",
+        "kikyou": "키쿄",
+        "yukari": "유카리",
+        "kaede": "카에데",
+        "tsubaki": "츠바키부장 / 츠바키",
+        "niya": "니야부장",
+        "mimori": "미모리부부장 / 미모리"
+      }
+    },
+    "michiru": {
+      "name": "미치루",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "tsukuyo": "츠쿠요",
+        "izuna": "이즈나",
+        "aris": "아리스 쨩",
+        "ibuki": "이부키",
+        "kaho": "카호",
+        "chise": "치세 님 / 치세",
+        "nagusa": "나구사",
+        "niya": "니야 공 / 니야"
+      }
+    },
+    "shizuko": {
+      "name": "시즈코",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "pina": "피나",
+        "umika": "우미카",
+        "izuna": "이즈나",
+        "kaho": "카호 씨",
+        "chise": "치세",
+        "nagusa": "나구사 씨",
+        "niya": "음양부의 부장 / 부장",
+        "mimori": "미모리",
+        "yukari": "유카리 씨 / 카데노코지 씨"
+      },
+      "self": [
+        "나/저",
+        "시즈코"
+      ]
+    },
+    "wakamo": {
+      "name": "와카모",
+      "year": "정학",
+      "age": "18세",
+      "calls": {
+        "nagusa": "나구사 씨",
+        "mine": "구호기사단의 단장 씨"
+      },
+      "ageNote": "정학 · 18세, 유급한 3학년",
+      "self": [
+        "나/저",
+        "이 와카모"
+      ]
+    },
+    "umika": {
+      "name": "우미카",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "shizuko": "사장 / 시즈코위원장",
+        "pina": "피나",
+        "erika": "에리카 씨",
+        "kaede": "카에데",
+        "kirara": "키라라 씨",
+        "chise": "치세 님",
+        "tsubaki": "츠바키 선배 / 츠바키부장",
+        "niya": "니야 님",
+        "makoto": "마코토의장",
+        "mimori": "미모리 선배"
+      }
+    },
+    "yukari": {
+      "name": "유카리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "nagusa": "나구사 선배 / 선배",
+        "kikyou": "키쿄 선배 / 선배",
+        "renge": "렌게 선배",
+        "shizuko": "시즈코 씨 / 마츠리운영관리부의 위원장 공"
+      },
+      "self": [
+        "소녀"
+      ]
+    },
+    "izuna": {
+      "name": "이즈나",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "michiru": "부장",
+        "tsukuyo": "츠쿠요 공",
+        "aris": "아리스 공",
+        "ichika": "이치카 공",
+        "ibuki": "이부키 공",
+        "kaho": "카호 공",
+        "shizuko": "시즈코 공",
+        "chise": "치세 공",
+        "nagusa": "나구사 공",
+        "niya": "니야 공",
+        "hasumi": "하스미 공",
+        "hifumi": "히후미 공",
+        "pina": "피나 공",
+        "renge": "렌게 공"
+      },
+      "self": [
+        "이즈나"
+      ]
+    },
+    "tsubaki": {
+      "name": "츠바키",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "mimori": "미모리",
+        "kaede": "카에데",
+        "umika": "우미카",
+        "shizuko": "시즈코",
+        "yukari": "유카리",
+        "renge": "렌게"
+      }
+    },
+    "tsukuyo": {
+      "name": "츠쿠요",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "michiru": "부장",
+        "izuna": "이즈나 쨩",
+        "ibuki": "이부키 쨩",
+        "iroha": "이로하 씨",
+        "ui": "우이 씨",
+        "kazusa": "카즈사 씨",
+        "kaho": "카호 씨",
+        "chise": "치세 선배",
+        "nagusa": "나구사 씨",
+        "niya": "음양부의 부장 씨",
+        "noa": "노아 씨",
+        "mika": "미카 씨",
+        "miyu": "미유 씨"
+      }
+    },
+    "chise": {
+      "name": "치세",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "niya": "부장 / 니야부장",
+        "kaho": "카호",
+        "shizuko": "너구리 씨"
+      }
+    },
+    "kaede": {
+      "name": "카에데",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "tsubaki": "츠바키 선배 / 선배",
+        "mimori": "미모리 선배",
+        "umika": "우미카",
+        "shizuko": "마츠리운영관리부의 위원장",
+        "chise": "치세 선배 / 치세",
+        "tsukuyo": "츠쿠요 쨩",
+        "pina": "피나",
+        "renge": "렌게 선배"
+      }
+    },
+    "kaho": {
+      "name": "카호",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "niya": "니야 님",
+        "chise": "치세 쨩 / 치세 님",
+        "ibuki": "이부키 씨",
+        "shizuko": "시즈코 씨",
+        "michiru": "미치루 씨",
+        "yukari": "유카리 씨"
+      }
+    },
+    "kikyou": {
+      "name": "키쿄",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "nagusa": "나구사 선배 / 선배",
+        "renge": "렌게",
+        "yukari": "유카리",
+        "izuna": "이즈나",
+        "chise": "치세",
+        "niya": "니야부장",
+        "wakamo": "재액의 여우"
+      }
+    },
+    "pina": {
+      "name": "피나",
+      "year": "1학년",
+      "age": "17세",
+      "calls": {
+        "shizuko": "시즈코위원장 / 위원장",
+        "umika": "우미카",
+        "kaede": "카에데",
+        "chise": "치세 씨"
+      },
+      "ageNote": "1학년 · 17세, 학년보다 나이가 많음",
+      "self": [
+        "나/저",
+        "피나"
+      ]
+    },
+    "nodoka": {
+      "name": "노도카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "shigure": "시구레 쨩",
+        "rana": "라나 쨩",
+        "cherino": "체리노회장 / 회장",
+        "marina": "마리나위원장 / 위원장",
+        "minori": "미노리 씨",
+        "megu": "메구 씨",
+        "meru": "메루 쨩"
+      }
+    },
+    "rana": {
+      "name": "라나",
+      "year": "1학년",
+      "age": "12세",
+      "calls": {
+        "anna": "안나 / 안나대장",
+        "erina": "에리나",
+        "cherino": "꼬마회장"
+      },
+      "ageNote": "1학년 · 12세"
+    },
+    "marina": {
+      "name": "마리나",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "cherino": "체리노회장 / 회장",
+        "tomoe": "토모에비서실장 / 비서실장",
+        "kisaki": "키사키문주 / 문주 님",
+        "mina": "미나집행부장",
+        "yakumo": "아라마키 야쿠모"
+      }
+    },
+    "meru": {
+      "name": "메루",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "momiji": "모미지",
+        "takane": "타카네",
+        "cherino": "체리노회장 / 서기장",
+        "nodoka": "노도카 쨩",
+        "minori": "미노리",
+        "yakumo": "야쿠모"
+      }
+    },
+    "momiji": {
+      "name": "모미지",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "meru": "메루 선배 / 선배",
+        "takane": "타카네 선배",
+        "cherino": "체리노회장",
+        "marina": "마리나위원장 / 보안위원장",
+        "minori": "미노리부장",
+        "yakumo": "야쿠모부장"
+      }
+    },
+    "minori": {
+      "name": "미노리",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "cherino": "체리노회장",
+        "nodoka": "노도카",
+        "marina": "마리나위원장 / 마리나"
+      }
+    },
+    "shigure": {
+      "name": "시구레",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "nodoka": "노도카",
+        "rana": "라나",
+        "cherino": "체리노회장 / 회장"
+      }
+    },
+    "anna": {
+      "name": "안나",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "erina": "에리나",
+        "rana": "라나",
+        "nodoka": "노도카 씨",
+        "shigure": "시구레 씨",
+        "cherino": "체리노회장 / 회장",
+        "marina": "마리나보안위원장",
+        "hifumi": "히후미 씨",
+        "hanako": "하나코 씨"
+      }
+    },
+    "yakumo": {
+      "name": "야쿠모",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "takane": "타카네",
+        "ui": "우이 씨",
+        "cherino": "체리노회장",
+        "marina": "보안위원장",
+        "mika": "미카 님",
+        "meru": "메루"
+      }
+    },
+    "erina": {
+      "name": "에리나",
+      "year": "2학년",
+      "age": "15세",
+      "calls": {
+        "anna": "안나",
+        "rana": "라나",
+        "cherino": "체리노회장"
+      },
+      "ageNote": "2학년 · 15세"
+    },
+    "cherino": {
+      "name": "체리노",
+      "year": "3학년",
+      "age": "??세",
+      "calls": {
+        "marina": "마리나 / 마리나위원장",
+        "tomoe": "토모에 / 토모에비서실장",
+        "kisaki": "키사키문주",
+        "kokona": "코코나교관",
+        "makoto": "마코토의장 / 의장",
+        "hifumi": "아지타니 히후미"
+      },
+      "ageNote": "3학년 · ??세",
+      "self": [
+        "이 몸"
+      ]
+    },
+    "takane": {
+      "name": "타카네",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "yakumo": "부장",
+        "ui": "우이 씨 / 코제키 우이 씨",
+        "minori": "미노리 씨",
+        "momiji": "모미지 씨"
+      }
+    },
+    "tomoe": {
+      "name": "토모에",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "cherino": "체리노회장 / 회장",
+        "marina": "마리나위원장",
+        "kisaki": "키사키문주 / 문주 님",
+        "shigure": "시구레 쨩",
+        "chinatsu": "치나츠 씨",
+        "nodoka": "노도카 쨩",
+        "makoto": "마코토의장",
+        "mina": "미나집행부장",
+        "rumi": "루미회장"
+      }
+    },
+    "saten_ruiko": {
+      "name": "사텐 루이코",
+      "year": "1학년",
+      "age": "12세",
+      "calls": {
+        "misaka_mikoto": "미사카 씨",
+        "shokuhou_misaki": "쇼쿠호 씨",
+        "eimi": "이즈미모토 씨",
+        "himari": "아케보시 씨"
+      },
+      "ageNote": "중학교 1학년 · 12세"
+    },
+    "reijo": {
+      "name": "레이죠",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "rumi": "루미회장 / 회장",
+        "ako": "아코 씨",
+        "kisaki": "문주 님 / 키사키문주 님",
+        "kokona": "코코나교관",
+        "mina": "미나집행부장"
+      }
+    },
+    "rumi": {
+      "name": "루미",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "reijo": "레이죠",
+        "ako": "아코",
+        "kisaki": "키사키 / 키사키회장",
+        "kokona": "코코나 쨩 / 교관 쨩",
+        "saya": "사야",
+        "shun": "슌교관",
+        "cherino": "체리노서기장 / 서기장",
+        "hina": "히나",
+        "mina": "집행부장"
+      }
+    },
+    "mina": {
+      "name": "미나",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kisaki": "문주 님 / 키사키 님",
+        "ako": "아코행정관",
+        "kokona": "코코나교관",
+        "saya": "사야 / 사야회장",
+        "shun": "슌교관",
+        "hina": "위원장 / 게헨나의 선도부장",
+        "marina": "마리나위원장"
+      }
+    },
+    "saya": {
+      "name": "사야",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kisaki": "문주 / 키사키문주",
+        "shun": "슌",
+        "mina": "미나집행부장",
+        "rumi": "루미회장"
+      },
+      "self": [
+        "이 몸"
+      ]
+    },
+    "shun": {
+      "name": "슌",
+      "year": "3학년",
+      "age": "극비",
+      "calls": {
+        "kokona": "코코나 쨩",
+        "kisaki": "문주 님 / 키사키 씨",
+        "saya": "사야 씨",
+        "cherino": "체리노서기장",
+        "tomoe": "토모에비서실장",
+        "marina": "마리나위원장",
+        "rumi": "루미회장"
+      },
+      "ageNote": "3학년 · 나이 극비",
+      "self": [
+        "나/저",
+        "언니"
+      ]
+    },
+    "kokona": {
+      "name": "코코나",
+      "year": "1학년",
+      "age": "11세",
+      "calls": {
+        "shun": "슌 언니",
+        "kisaki": "문주 님 / 키사키 언니",
+        "saya": "사야 언니",
+        "rumi": "루미회장 / 루미 언니",
+        "reijo": "레이죠 언니"
+      },
+      "ageNote": "1학년 · 11세, 월반 교관",
+      "self": [
+        "나/저",
+        "코코나"
+      ]
+    },
+    "kisaki": {
+      "name": "키사키",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "mina": "미나 / 집행부장",
+        "ako": "아코",
+        "kokona": "코코나 / 코코나교관",
+        "saya": "사야 / 야쿠시 사야",
+        "shun": "슌교관",
+        "cherino": "체리노서기장 / 서기장",
+        "tomoe": "토모에비서실장",
+        "marina": "마리나위원장",
+        "rumi": "루미 / 루미회장",
+        "reijo": "레이죠"
+      }
+    },
+    "misaki": {
+      "name": "미사키",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "saori": "리더 / 사오리",
+        "hiyori": "히요리",
+        "atsuko": "아츠코 / 공주",
+        "azusa": "아즈사",
+        "subaru": "스바루 선배",
+        "seia": "세이아",
+        "tsurugi": "츠루기",
+        "nagisa": "키리후지 나기사 / 나기사",
+        "hasumi": "하스미",
+        "hina": "히나",
+        "mika": "미소노 미카 / 미카"
+      }
+    },
+    "saori": {
+      "name": "사오리",
+      "year": "2학년",
+      "age": "17세",
+      "calls": {
+        "misaki": "미사키",
+        "hiyori": "히요리",
+        "atsuko": "아츠코 / 공주",
+        "azusa": "아즈사 / 시라스 아즈사",
+        "konoka": "코노카 / 코노카부국장",
+        "subaru": "스바루 / 카케하시 스바루",
+        "seia": "세이아 / 유리조노 세이아",
+        "tsurugi": "츠루기",
+        "nagisa": "나기사 / 키리후지 나기사",
+        "hanako": "우라와 하나코",
+        "hina": "히나 / 소라사키 히나",
+        "hifumi": "히후미",
+        "mika": "미카"
+      },
+      "ageNote": "2학년 · 17세, 학년보다 나이가 1살 많음"
+    },
+    "subaru": {
+      "name": "스바루",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "azusa": "아즈사 씨",
+        "atsuko": "아츠코 씨 / 아츠코",
+        "saori": "사오리 / 조마에 사오리",
+        "mika": "미소노 미카",
+        "mine": "미네 씨 / 단장 씨"
+      }
+    },
+    "atsuko": {
+      "name": "아츠코",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "saori": "사오리 / 사오리 쨩",
+        "misaki": "미사키",
+        "hiyori": "히요리",
+        "azusa": "아즈사",
+        "ui": "우이 씨 / 위원장 씨",
+        "shimiko": "시미코 씨",
+        "subaru": "스바루 / 스바루 선배",
+        "nagisa": "나기사 씨",
+        "hanae": "하나에 쨩 / 하나에 씨",
+        "hanako": "하나코 쨩",
+        "mine": "미네 씨"
+      }
+    },
+    "hiyori": {
+      "name": "히요리",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "saori": "사오리 언니 / 리더",
+        "misaki": "미사키 씨",
+        "atsuko": "공주 쨩 / 아츠코 쨩",
+        "azusa": "아즈사 쨩",
+        "shimiko": "시미코 씨",
+        "serina": "세리나 씨",
+        "nagisa": "나기사 씨",
+        "hanako": "하나코 씨",
+        "hina": "히나 씨",
+        "mine": "미네 씨"
+      }
+    },
+    "nonomi": {
+      "name": "노노미",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hoshino": "호시노 선배 / 선배",
+        "shiroko_terror": "또 한 명의 시로코 쨩",
+        "serika": "세리카 쨩",
+        "ayane": "아야네 쨩",
+        "aris": "아리스 쨩",
+        "haruka": "하루카 씨",
+        "hina": "선도부장 씨",
+        "hifumi": "히후미 쨩 / 파우스트 씨",
+        "mari": "마리 씨 / 시스터 씨"
+      }
+    },
+    "serika": {
+      "name": "세리카",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "hoshino": "호시노 선배 / 선배",
+        "shiroko_terror": "또 한 명의 시로코 선배 / 시로코 선배",
+        "nonomi": "노노미 선배",
+        "ayane": "아야네 쨩",
+        "nozomi": "쌍둥이",
+        "hikari": "쌍둥이",
+        "hifumi": "히후미 / 히후미 씨",
+        "mari": "시스터 씨",
+        "wakamo": "와카모"
+      }
+    },
+    "shiroko": {
+      "name": "시로코",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hoshino": "호시노 선배 / 선배",
+        "nonomi": "노노미",
+        "serika": "세리카",
+        "ayane": "아야네 / 학생회장",
+        "shiroko_terror": "시로코",
+        "ako": "아코",
+        "aru": "아루",
+        "hina": "선도부장",
+        "hifumi": "히후미 / 파우스트"
+      }
+    },
+    "shiroko_terror": {
+      "name": "시로코*테러",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "hoshino": "호시노 선배 / 선배",
+        "nonomi": "노노미",
+        "serika": "세리카",
+        "ayane": "아야네"
+      }
+    },
+    "ayane": {
+      "name": "아야네",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "hoshino": "호시노 선배 / 선배",
+        "shiroko_terror": "또 한 명의 시로코 씨 / 시로코 선배",
+        "nonomi": "노노미 선배",
+        "serika": "세리카 쨩 / 쿠로미 세리카 씨",
+        "aru": "아루 씨",
+        "shizuko": "시즈코 씨",
+        "hanako": "하나코 씨",
+        "hina": "선도부장 씨",
+        "hifumi": "히후미 씨 / 파우스트 씨",
+        "makoto": "만마전의 의장",
+        "yuuka": "유우카 씨",
+        "wakamo": "와카모 씨"
+      }
+    },
+    "hoshino": {
+      "name": "호시노",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "shiroko_terror": "또 한 명의 시로코 쨩 / 시로코 쨩",
+        "nonomi": "노노미 쨩 / 이자요이 노노미 씨",
+        "serika": "세리카 쨩",
+        "ayane": "아야네 쨩 / 아야네회장",
+        "hina": "선도부장 쨩 / 히나 쨩",
+        "hifumi": "히후미 쨩 / 파우스트 씨"
+      },
+      "self": [
+        "아저씨",
+        "나"
+      ]
+    },
+    "kokoro": {
+      "name": "코코로",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kotone": "코토네"
+      },
+      "self": [
+        "나/저",
+        "Orca 1"
+      ]
+    },
+    "kotone": {
+      "name": "코토네",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kokoro": "(코코로)부장 / 코코로"
+      }
+    },
+    "rena": {
+      "name": "레나",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "eri": "에리 선배 / 선배",
+        "kanoe": "카노에 선배 / 선배",
+        "tsumugi": "츠무기 선배",
+        "konoka": "코노카"
+      }
+    },
+    "ritsu": {
+      "name": "리츠",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "miyo": "미요 쨩",
+        "fuyu": "후유 쨩"
+      }
+    },
+    "manami": {
+      "name": "마나미",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "urara": "우라라부회장"
+      }
+    },
+    "miyo": {
+      "name": "미요",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "fuyu": "후유",
+        "eri": "에리 씨"
+      }
+    },
+    "eri": {
+      "name": "에리",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "kanoe": "카노에 선배 / 선배",
+        "tsumugi": "츠무기",
+        "rena": "레나 쨩",
+        "manami": "평의회장",
+        "miyo": "미요 씨"
+      }
+    },
+    "urara": {
+      "name": "우라라",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "manami": "마나미 님"
+      }
+    },
+    "tsumugi": {
+      "name": "츠무기",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "eri": "에리",
+        "kanoe": "카노에 선배 / 선배",
+        "rena": "레나 쨩",
+        "airi": "아가씨 / 쿠리무라 아이리 씨",
+        "manami": "평의회장"
+      }
+    },
+    "kanoe": {
+      "name": "카노에",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "eri": "에리 쨩",
+        "rena": "레나 쨩 / 키누이 레나",
+        "manami": "평의회장",
+        "miyo": "미요 쨩",
+        "urara": "부회장"
+      }
+    },
+    "fuyu": {
+      "name": "후유",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "miyo": "미요 / 부장"
+      }
+    },
+    "misaka_mikoto": {
+      "name": "미사카 미코토",
+      "year": "2학년",
+      "age": "14세",
+      "calls": {
+        "saten_ruiko": "사텐 씨",
+        "shokuhou_misaki": "쇼쿠호",
+        "eimi": "이즈미모토 씨 / 에이미",
+        "himari": "아케보시 씨"
+      },
+      "ageNote": "중학교 2학년 · 14세"
+    },
+    "shokuhou_misaki": {
+      "name": "쇼쿠호 미사키",
+      "year": "2학년",
+      "age": "14세",
+      "calls": {
+        "misaka_mikoto": "미사카 씨"
+      },
+      "ageNote": "중학교 2학년 · 14세"
+    },
+    "natsu": {
+      "name": "나츠",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "airi": "아이리",
+        "kazusa": "카즈사 / 캐스팔루그",
+        "yoshimi": "요시미",
+        "hasumi": "부위원장",
+        "hinata": "시스터 씨"
+      }
+    },
+    "rabu": {
+      "name": "라브",
+      "year": "중퇴",
+      "age": "16세",
+      "calls": {
+        "kanna": "광견",
+        "mutsuki": "꼬마",
+        "wakamo": "와카모"
+      },
+      "ageNote": "중퇴 · 16세"
+    },
+    "reisa": {
+      "name": "레이사",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "suzumi": "스즈미 씨 / 테르밋 화이트",
+        "kazusa": "쿄야마 카즈사 / 캐스팔루그",
+        "shimiko": "시미코 씨",
+        "subaru": "스바루 씨"
+      },
+      "self": [
+        "나/저",
+        "우자와 레이사"
+      ]
+    },
+    "mari": {
+      "name": "마리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "sakurako": "사쿠라코 님 / 사쿠라코 씨",
+        "hinata": "시스터 히나타 / 히나타 씨",
+        "azusa": "아즈사 씨",
+        "ui": "우이 씨",
+        "utaha": "우타하 씨",
+        "shimiko": "시미코 씨",
+        "nonomi": "노노미 씨",
+        "hasumi": "하스미 씨",
+        "hanako": "하나코 씨",
+        "mine": "미네 님 / 미네단장",
+        "yuuka": "유우카 씨"
+      }
+    },
+    "mashiro": {
+      "name": "마시로",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "tsurugi": "츠루기 선배",
+        "hasumi": "하스미 선배 / 선배",
+        "ichika": "이치카 선배",
+        "koharu": "코하루 씨",
+        "azusa": "아즈사 씨 / 시라스 아즈사 씨",
+        "ui": "우이위원장 / 코제키 우이 씨",
+        "shimiko": "시미코 씨",
+        "suzumi": "스즈미 씨",
+        "takane": "타카네 씨",
+        "nagisa": "나기사 님",
+        "hinata": "시스터 씨",
+        "hifumi": "히후미 씨",
+        "mine": "미네단장 / 단장",
+        "rabu": "코마카제 라브"
+      }
+    },
+    "mine": {
+      "name": "미네",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "serina": "세리나",
+        "hanae": "하나에",
+        "azusa": "시라스 아즈사 씨",
+        "sakurako": "사쿠라코 씨 / 사쿠라코 님",
+        "subaru": "스바루 씨",
+        "seia": "세이아 님",
+        "sena": "세나 씨",
+        "tsurugi": "츠루기위원장",
+        "nagisa": "나기사 님",
+        "hasumi": "하스미부위원장 / 부위원장",
+        "hanako": "하나코 씨",
+        "fuuka": "후우카 씨",
+        "mari": "마리 씨 / 마리",
+        "mika": "미카 님",
+        "wakamo": "재액의 여우"
+      }
+    },
+    "mika": {
+      "name": "미카",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "seia": "세이아 쨩",
+        "azusa": "아즈사 쨩 / 시라스 아즈사",
+        "atsuko": "아츠코",
+        "ichika": "이치카 쨩",
+        "kasumi": "카스미 쨩",
+        "koharu": "코하루 쨩",
+        "saori": "사오리 / 조마에 사오리",
+        "sakurako": "우타즈미 사쿠라코",
+        "tsukuyo": "츠쿠요",
+        "hasumi": "하스미 쨩",
+        "hanako": "하나코 쨩 / 우라와 하나코",
+        "haruna": "하루나 쨩",
+        "hifumi": "히후미 쨩",
+        "mine": "미네단장",
+        "yakumo": "야쿠모 쨩"
+      }
+    },
+    "sakurako": {
+      "name": "사쿠라코",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "hinata": "시스터 히나타 / 히나타 씨",
+        "mari": "마리",
+        "azusa": "아즈사 씨 / 시라스 아즈사 씨",
+        "ui": "우이 씨 / 코제키 우이 씨",
+        "saori": "조마에 사오리",
+        "seia": "세이아 씨 / 유리조노 세이아 씨",
+        "nagisa": "나기사 씨",
+        "hanako": "하나코 씨",
+        "mika": "미카 씨 / 미소노 미카 씨",
+        "mine": "미네단장 / 단장"
+      }
+    },
+    "serina": {
+      "name": "세리나",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "mine": "단장 / 미네단장",
+        "hanae": "하나에 쨩",
+        "junko": "준코 씨",
+        "suzumi": "스즈미 씨",
+        "subaru": "스바루 씨",
+        "seia": "세이아 님",
+        "sena": "세나 씨",
+        "chinatsu": "치나츠 씨",
+        "chihiro": "치히로 씨",
+        "tsurugi": "츠루기 씨",
+        "nagisa": "나기사 님",
+        "hasumi": "하스미 씨",
+        "hina": "히나 씨",
+        "hinata": "히나타 씨",
+        "mashiro": "마시로 씨",
+        "wakamo": "재액의 여우"
+      }
+    },
+    "seia": {
+      "name": "세이아",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "nagisa": "나기사",
+        "mika": "미카",
+        "azusa": "아즈사 / 시라스 아즈사",
+        "atsuko": "아츠코",
+        "aris": "아리스",
+        "ichika": "이치카",
+        "koharu": "코하루",
+        "saori": "사오리",
+        "shiroko_terror": "스나오오카미 시로코",
+        "neru": "네루 / 미카모 네루",
+        "noa": "노아",
+        "hasumi": "하스미",
+        "hanako": "하나코",
+        "hina": "선도부장",
+        "hifumi": "히후미",
+        "rio": "리오 / 리오회장"
+      }
+    },
+    "suzumi": {
+      "name": "스즈미",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "reisa": "레이사 씨 / 테르밋 핑크",
+        "shimiko": "시미코 씨",
+        "subaru": "스바루 씨",
+        "mashiro": "마시로 씨",
+        "rabu": "라브 씨 / 코마카제 라브 씨"
+      }
+    },
+    "shimiko": {
+      "name": "시미코",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "ui": "위원장 / 우이 선배",
+        "atsuko": "아츠코 씨",
+        "koharu": "코하루 씨",
+        "sakurako": "사쿠라코 씨",
+        "suzumi": "스즈미 씨 / 테르밋 화이트",
+        "nagisa": "나기사 님",
+        "hanako": "하나코 씨",
+        "hinata": "히나타 씨",
+        "mashiro": "마시로 씨",
+        "rabu": "라브대장",
+        "reisa": "테르밋 핑크"
+      }
+    },
+    "airi": {
+      "name": "아이리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "kazusa": "카즈사 쨩",
+        "natsu": "나츠 쨩",
+        "yoshimi": "요시미 쨩",
+        "seia": "세이아 님",
+        "tsumugi": "츠무기 씨",
+        "hinata": "시스터 씨",
+        "mika": "미카 님 / 미소노 미카 님",
+        "reisa": "레이사 쨩"
+      }
+    },
+    "azusa": {
+      "name": "아즈사",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hifumi": "히후미 / 파우스트",
+        "hanako": "하나코",
+        "koharu": "코하루",
+        "saori": "사오리",
+        "atsuko": "아츠코",
+        "misaki": "미사키",
+        "hiyori": "히요리",
+        "ichika": "정의실현부",
+        "seia": "세이아 / 유리조노 세이아",
+        "tsurugi": "정의실현부의 위원장",
+        "nagisa": "나기사 / 키리후지 나기사",
+        "mashiro": "마시로 / 저격수",
+        "mika": "미카 / 미소노 미카"
+      }
+    },
+    "yoshimi": {
+      "name": "요시미",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "airi": "아이리",
+        "natsu": "나츠",
+        "kazusa": "카즈사 / 캐스팔루그"
+      }
+    },
+    "ui": {
+      "name": "우이",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "shimiko": "시미코",
+        "kazusa": "카즈사 씨",
+        "koharu": "코하루 씨",
+        "tsukuyo": "츠쿠요 씨",
+        "hanako": "하나코 씨 / 우라와 하나코",
+        "hinata": "히나타 씨",
+        "mari": "마리 씨",
+        "miyu": "미유 씨"
+      }
+    },
+    "ichika": {
+      "name": "이치카",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "tsurugi": "츠루기 선배 / 선배",
+        "hasumi": "하스미 선배 / 선배",
+        "mashiro": "마시로",
+        "koharu": "코하루",
+        "azusa": "아즈사 씨",
+        "izuna": "이즈나 씨",
+        "kasumi": "카스미 씨 / 카스미",
+        "seia": "세이아 님",
+        "nagisa": "나기사 님",
+        "hanako": "하나코 씨",
+        "hina": "히나 씨 / 게헨나의 선도부장",
+        "mika": "미카 님 / 미카 씨"
+      }
+    },
+    "tsurugi": {
+      "name": "츠루기",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "hasumi": "하스미",
+        "ichika": "이치카",
+        "mashiro": "마시로"
+      }
+    },
+    "koharu": {
+      "name": "코하루",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "hifumi": "히후미",
+        "hanako": "하나코",
+        "azusa": "아즈사",
+        "tsurugi": "츠루기위원장",
+        "hasumi": "하스미 선배",
+        "mashiro": "마시로",
+        "ichika": "이치카 선배 / 선배",
+        "shimiko": "시미코 씨"
+      }
+    },
+    "hanae": {
+      "name": "하나에",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "mine": "단장 / 미네단장",
+        "serina": "세리나 선배",
+        "seia": "세이아 님",
+        "izumi": "이즈미 씨",
+        "sumire": "스미레 씨",
+        "chinatsu": "치나츠 씨 / 히노미야 치나츠 씨",
+        "tsurugi": "츠루기 씨",
+        "hasumi": "하스미 씨",
+        "fuuka": "후우카 씨",
+        "rei": "레이 씨"
+      },
+      "self": [
+        "나/저",
+        "하나에"
+      ]
+    },
+    "hanako": {
+      "name": "하나코",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hifumi": "히후미 쨩 / 아지타니부장",
+        "azusa": "아즈사 쨩 / 시라스 씨",
+        "koharu": "코하루 쨩 / 시모에 씨",
+        "atsuko": "아츠코 쨩 / 하카리 아츠코 씨",
+        "ayane": "오쿠소라 씨 / 아야네 씨",
+        "ichika": "이치카 씨",
+        "ui": "우이 씨 / 코제키 우이 씨",
+        "saori": "사오리 씨",
+        "sakurako": "사쿠라코 씨",
+        "shiroko_terror": "시로코 씨",
+        "seia": "세이아 쨩",
+        "tsurugi": "츠루기 씨",
+        "nagisa": "나기사 씨",
+        "hasumi": "하스미 씨",
+        "hinata": "히나타 씨",
+        "himari": "히마리 씨",
+        "hiyori": "히요리 쨩 / 츠치나가 히요리 씨",
+        "mari": "마리 쨩",
+        "mika": "미카 씨 / 미소노 미카 씨",
+        "yuuka": "유우카 씨",
+        "rio": "츠카츠키 리오 씨"
+      }
+    },
+    "hasumi": {
+      "name": "하스미",
+      "year": "3학년",
+      "age": "17세",
+      "calls": {
+        "tsurugi": "츠루기",
+        "mashiro": "마시로",
+        "ichika": "이치카",
+        "koharu": "코하루",
+        "ako": "행정관 / 게헨나의 행정관",
+        "azusa": "아즈사 씨 / 시라스 아즈사 씨",
+        "izuna": "이즈나 씨",
+        "kaede": "카에데 씨",
+        "kazusa": "카즈사 씨",
+        "kirino": "키리노 씨",
+        "sakurako": "사쿠라코 씨",
+        "shimiko": "시미코 씨 / 엔도우 시미코 씨",
+        "suzumi": "스즈미 씨 / 모리즈키 스즈미 씨",
+        "seia": "세이아 님 / 세이아 씨",
+        "chise": "치세 씨",
+        "chinatsu": "치나츠 씨",
+        "tsukuyo": "츠쿠요 씨",
+        "nagisa": "나기사 님 / 나기사 씨",
+        "natsu": "나츠 씨",
+        "noa": "노아 씨 / 우시오 노아 씨",
+        "hina": "선도부장",
+        "hinata": "시스터 히나타",
+        "hifumi": "히후미 씨 / 아지타니 히후미 씨",
+        "mari": "마리 씨",
+        "mika": "미카 님 / 미카 씨",
+        "mine": "미네단장",
+        "yuuka": "하야세 씨 / 유우카",
+        "rabu": "코마카제 라브",
+        "wakamo": "와카모"
+      }
+    },
+    "hifumi": {
+      "name": "히후미",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {
+        "hanako": "하나코 쨩 / 하나코 씨",
+        "azusa": "아즈사 쨩",
+        "koharu": "코하루 쨩",
+        "aris": "아리스 쨩",
+        "aru": "아루 씨",
+        "izuna": "이즈나 씨",
+        "izumi": "이즈미 씨",
+        "ichika": "이치카 씨",
+        "seia": "세이아 님",
+        "tsurugi": "츠루기 씨",
+        "nagisa": "나기사 님",
+        "nonomi": "노노미 씨",
+        "hasumi": "하스미 씨",
+        "hoshino": "호시노 씨",
+        "mashiro": "마시로 씨",
+        "mari": "마리 씨",
+        "yuuka": "유우카 씨",
+        "anna": "안나 씨",
+        "erina": "에리나 씨",
+        "rana": "라나 씨"
+      }
+    },
+    "nozomi": {
+      "name": "노조미",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "hikari": "히카리",
+        "aoba": "아오바"
+      }
+    },
+    "aoba": {
+      "name": "아오바",
+      "year": "2학년",
+      "age": "16세",
+      "calls": {}
+    },
+    "hikari": {
+      "name": "히카리",
+      "year": "1학년",
+      "age": "15세",
+      "calls": {
+        "nozomi": "노조미",
+        "aoba": "아오바"
+      },
+      "self": [
+        "히카리",
+        "히카리 선수"
+      ]
+    }
+  }
+}

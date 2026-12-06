@@ -56,6 +56,11 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
     _tabs = TabController(length: widget.room == null ? 2 : 1, vsync: this);
     _title = TextEditingController(text: widget.room?.title ?? '');
     _selected.addAll(widget.room?.memberStudentIds ?? const []);
+    loadStudentHonorifics()
+        .then((_) {
+          if (mounted) setState(() {});
+        })
+        .onError((_, _) {});
   }
 
   @override
@@ -69,6 +74,7 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
   Future<void> _createClub(_ClubGroup group) async {
     if (_saving) return;
     setState(() => _saving = true);
+    await loadStudentHonorifics();
     final room = await ref.read(groupChatStoreProvider).createRoom(
       title: '${group.club} 단톡방',
       clubLabel: '${group.school} · ${group.club}',
@@ -91,6 +97,7 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
   Future<void> _save(List<Student> students) async {
     if (_selected.length < 2 || _selected.length > 8 || _saving) return;
     setState(() => _saving = true);
+    await loadStudentHonorifics();
     final store = ref.read(groupChatStoreProvider);
     final title = _title.text.trim().isEmpty
         ? _suggestedTitle(students)

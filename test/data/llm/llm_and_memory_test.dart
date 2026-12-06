@@ -82,6 +82,18 @@ void main() {
       expect(assembled.messages[1].content, '응, 안녕.');
     });
 
+    test('forbids rough banmal endings unless the persona requires them', () {
+      final instruction = PromptAssembler()
+          .assembleChatPrompt(promptPayload)
+          .systemInstruction;
+
+      expect(instruction, contains('~냐?'));
+      expect(instruction, contains('~냐고'));
+      expect(instruction, contains('~하냐'));
+      expect(instruction, contains('거친 불량배·남자아이식 어미를 쓰지 말고'));
+      expect(instruction, contains('~할까?'));
+    });
+
     test('includes fanon meme guidance only when explicitly enabled', () {
       const fanonMemePrompt = '팬덤에서는 복숭아 애호가로 유명하다.';
       const disabledPayload = LlmPromptPayload(

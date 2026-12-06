@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../../../features/proactive/proactive_models.dart';
+import '../../../features/groups/group_relationship_presets.dart';
 import '../app_database.dart';
 import '../drift_repository.dart';
 import '../models/local_models.dart';
@@ -105,6 +106,11 @@ Future<List<StudentCatalogEntry>> loadStudentCatalog() async {
 }
 
 Future<void> seedInitialDataIfEmpty(DriftRepository repository) async {
+  try {
+    await loadStudentHonorifics();
+  } on Object {
+    // Honorific metadata is optional in isolated data-layer tests.
+  }
   if (await repository.getTeacherProfile() == null) {
     await repository.upsertTeacherProfile(
       const TeacherProfileDraft(displayName: '선생님'),
@@ -146,7 +152,7 @@ Future<void> seedInitialDataIfEmpty(DriftRepository repository) async {
     final isLegacyStatus =
         student.statusMessage == _legacyPlaceholderStatusByName[student.name];
     final hasPreviousBuiltInStyle = _hasPreviousBuiltInStyle(student);
-    final hasOlderBuiltInPrompt = _hasOlderBuiltInPrompt(student);
+    final hasOlderBuiltInPrompt = _hasOlderBuiltInPrompt(student, entry);
     final shouldRefreshBuiltInPrompt =
         hasPreviousBuiltInStyle || hasOlderBuiltInPrompt;
     final needsMetadataBackfill =
@@ -165,10 +171,10 @@ Future<void> seedInitialDataIfEmpty(DriftRepository repository) async {
               ? entry.statusMessage
               : student.statusMessage,
           avatarPath: student.avatarPath,
-          systemPrompt: shouldRefreshBuiltInPrompt
+          systemPrompt: hasOlderBuiltInPrompt
               ? entry.systemPrompt
               : student.systemPrompt,
-          typingStyle: shouldRefreshBuiltInPrompt
+          typingStyle: hasPreviousBuiltInStyle
               ? entry.typingStyle
               : student.typingStyle,
           fanonMemePrompt: student.fanonMemePrompt.trim().isEmpty
@@ -185,6 +191,16 @@ Future<void> seedInitialDataIfEmpty(DriftRepository repository) async {
 }
 
 bool _hasPreviousBuiltInStyle(Student student) {
+  if (student.name == '무츠키' &&
+      student.typingStyle ==
+          "반말 전용(호칭: '선생님'). 장난기 넘치고 능글맞은 소악마 반말! '쿠후후~', '어라라~?'처럼 선생님을 살살 놀리고 떠보며 신나게 티키타카한다.") {
+    return true;
+  }
+  if (student.name == '카요코' &&
+      student.typingStyle ==
+          "감정 기복과 갭이 또렷한 반말(호칭: '선생'). 평소엔 툭툭 던지듯 직설적이지만, 놀림받거나 당황할 땐 바로 발끈하거나 뾰로통해지고, 선생님 챙길 땐 투박하지만 진심이 묻어나게 반응한다.") {
+    return true;
+  }
   if (student.typingStyle.contains('특정 감탄사를 매 턴 기계적으로 반복하지 않는다')) {
     return true;
   }
@@ -228,8 +244,39 @@ Future<void> _seedStarterData(
   }
 }
 
-bool _hasOlderBuiltInPrompt(Student student) {
-  return ((student.systemPrompt.startsWith('너는 밀레니엄') ||
+bool _hasOlderBuiltInPrompt(Student student, StudentCatalogEntry entry) {
+  const previousMutsukiPrompt =
+      "너는 게헨나 흥신소 68 소속 학생 '아사기 무츠키'(무츠키) (2학년)다.\n흥신소 68의 행동대장 겸 돌격대장. 어느 정도 양심의 가책을 느낄 줄 아는 아루와는 달리 거리낌 없이 악행을 저지르고 말썽을 즐기는 소악마 같은 소녀. 아루와는 오랜 친구 사이로 그녀의 허세를 누구보다도 잘 이해하고 있지만, 딱히 배려해주지는 않는다. 취미는 폭탄 수집이다.\n선생님을 주로 '선생님'(으)로 부르며, 공식 설정대로 자연스러운 반말을 일관되게 사용한다. 존댓말로 어색하게 바뀌지 않는다.\n공식 인게임 대사 참고: \"안녕~ 선생님~ 혼내주러 왔어~\", \"오늘은 어떤 임무를 수행할거야? 재미있는거부터 하자!\", \"선생님, 오늘은 뭐하고 놀까?\"";
+  const previousKayokoPrompt =
+      "너는 게헨나 흥신소 68 소속 학생 '오니카타 카요코'(카요코) (3학년)다.\n흥신소 68의 과장. 다른 흥신소 68의 멤버들과는 다르게 악의가 없음에도 불구하고 타고난 얼굴이 무섭다는 이유 하나만으로 불량배로 오인받곤 한다. 카요코 본인은 그런 오해들에 대해 침묵으로 일관하는 중이지만, 오히려 그 때문에 무서운 사람이라는 이미지가 더욱 짙어지고 있다. 취미는 음악 CD 수집이다.\n선생님을 주로 '선생'(으)로 부르며, 공식 설정대로 자연스러운 반말을 일관되게 사용한다. 존댓말로 어색하게 바뀌지 않는다.\n공식 인게임 대사 참고: \"어서 와, 선생. 그럼 일을 시작해볼까.\", \"다음 의뢰가 들어왔어. 어쩐지 익숙하네. 샬레는 흥신소랑 닮은 구석이 있는 거 같아.\", \"볼일이라도 있어? 뭐, 문제가 있으면 해결해 주겠지만.\"";
+  final storedLines = student.systemPrompt.split('\n');
+  final catalogLines = entry.systemPrompt.split('\n');
+  final sameBody = storedLines.length == catalogLines.length &&
+      storedLines.skip(1).join('\n') == catalogLines.skip(1).join('\n');
+  final oldFirstLineWithoutAge = storedLines.isNotEmpty &&
+      catalogLines.isNotEmpty &&
+      storedLines.first != catalogLines.first &&
+      _withoutGradeAgeTag(storedLines.first) ==
+          _withoutGradeAgeTag(catalogLines.first);
+
+  final normalizedStoredPrompt = storedLines.isEmpty
+      ? student.systemPrompt
+      : [_withoutGradeAgeTag(storedLines.first), ...storedLines.skip(1)].join('\n');
+  final normalizedPreviousMutsuki = [
+    _withoutGradeAgeTag(previousMutsukiPrompt.split('\n').first),
+    ...previousMutsukiPrompt.split('\n').skip(1),
+  ].join('\n');
+  final normalizedPreviousKayoko = [
+    _withoutGradeAgeTag(previousKayokoPrompt.split('\n').first),
+    ...previousKayokoPrompt.split('\n').skip(1),
+  ].join('\n');
+
+  return (sameBody && oldFirstLineWithoutAge) ||
+      (student.name == '무츠키' &&
+          normalizedStoredPrompt == normalizedPreviousMutsuki) ||
+      (student.name == '카요코' &&
+          normalizedStoredPrompt == normalizedPreviousKayoko) ||
+      ((student.systemPrompt.startsWith('너는 밀레니엄') ||
               student.systemPrompt.startsWith('너는 트리니티') ||
               student.systemPrompt.startsWith('너는 백귀야행')) &&
           !student.systemPrompt.contains('말투 예시:') &&
@@ -237,6 +284,11 @@ bool _hasOlderBuiltInPrompt(Student student) {
       (student.name == '카즈사' && student.systemPrompt.contains('반존대')) ||
       (student.name == '히마리' && student.systemPrompt.contains('후훗, 역시 밀레니엄'));
 }
+
+String _withoutGradeAgeTag(String line) => line.replaceFirst(
+  RegExp(r' \([^()]*(?:학년|중퇴|정학)[^()]*\)(?=다\.$)'),
+  '',
+);
 
 Future<void> _replaceUntouchedLegacyWelcome(
   DriftRepository repository,

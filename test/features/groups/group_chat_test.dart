@@ -12,10 +12,54 @@ import 'package:peachtalk/data/local/models/local_models.dart';
 import 'package:peachtalk/features/chat/chat_providers.dart';
 import 'package:peachtalk/features/groups/group_chat_controller.dart';
 import 'package:peachtalk/features/groups/group_chat_providers.dart';
+import 'package:peachtalk/features/groups/group_relationship_presets.dart';
 import 'package:peachtalk/features/proactive/proactive_providers.dart';
 import 'package:peachtalk/features/settings/settings_providers.dart';
 
 void main() {
+  test('honorific data adds canon Problem Solver 68 relationships', () async {
+    await loadStudentHonorifics();
+    final notes = buildDefaultRelationshipNotes(const [
+      'aru',
+      'mutsuki',
+      'kayoko',
+      'haruka',
+    ]);
+
+    for (final expected in const [
+      '무츠키 실장님',
+      '카요코 과장님',
+      '아루 님',
+      '하루카 쨩',
+      '하루카 사원',
+      '사장',
+      '18세',
+    ]) {
+      expect(notes, contains(expected));
+    }
+  });
+
+  test('honorific data adds cross-club calls and self-references', () async {
+    await loadStudentHonorifics();
+
+    expect(
+      buildDefaultRelationshipNotes(const ['neru', 'yuzu']),
+      contains('마빡'),
+    );
+    expect(
+      buildDefaultRelationshipNotes(const ['kirara', 'hina']),
+      contains('히나찌'),
+    );
+    expect(
+      buildDefaultRelationshipNotes(const ['izuna', 'shizuko']),
+      contains('시즈코 공'),
+    );
+    expect(
+      buildDefaultRelationshipNotes(const ['yukari']),
+      contains('소녀'),
+    );
+  });
+
   test('GroupChatStore persists the complete room lifecycle', () async {
     final dir = await Directory.systemTemp.createTemp('group-chat-store-');
     addTearDown(() => dir.delete(recursive: true));

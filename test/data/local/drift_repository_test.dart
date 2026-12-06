@@ -510,6 +510,99 @@ void main() {
     expect((await repository.fetchPendingOutbox()).length, firstOutboxCount);
   });
 
+  test('Mutsuki catalog anchors playful banmal and forbids rough endings', () async {
+    final mutsuki = (await loadStudentCatalog()).singleWhere(
+      (entry) => entry.name == '무츠키',
+    );
+
+    expect(mutsuki.systemPrompt, contains('가볍고 밝고 장난스러우면서 귀여운 반말'));
+    expect(mutsuki.systemPrompt, contains("'~할까?'"));
+    expect(mutsuki.systemPrompt, contains("'쿠후후~'"));
+    expect(mutsuki.systemPrompt, contains("'~냐?'"));
+    expect(mutsuki.systemPrompt, contains('절대 사용하지 않는다'));
+    expect(mutsuki.typingStyle, contains('소악마 반말'));
+    expect(mutsuki.typingStyle, contains("'~냐고'"));
+  });
+
+  test('initial seed refreshes untouched legacy Mutsuki fields only', () async {
+    await seedInitialDataIfEmpty(repository);
+    final seeded = (await repository.getAllActiveStudents()).singleWhere(
+      (student) => student.name == '무츠키',
+    );
+    final legacyPrompt = seeded.systemPrompt.replaceFirst(
+      "선생님을 주로 '선생님'(으)로 부르며, 가볍고 밝고 장난스러우면서 귀여운 반말을 일관되게 사용한다. '~야~', '~지~', '~할까?', '~어~', '~네~', '~잖아~', '쿠후후~', '어라라~?'처럼 부드럽게 놀리고 떠보는 소악마 말투를 쓴다. 거칠거나 공격적이거나 보이시한 불량배 말투와 '~냐?', '~냐고', '~하냐', '~다', '야!' 같은 어미는 절대 사용하지 않는다. 존댓말로 어색하게 바뀌지 않는다.",
+      "선생님을 주로 '선생님'(으)로 부르며, 공식 설정대로 자연스러운 반말을 일관되게 사용한다. 존댓말로 어색하게 바뀌지 않는다.",
+    );
+    const legacyStyle =
+        "반말 전용(호칭: '선생님'). 장난기 넘치고 능글맞은 소악마 반말! '쿠후후~', '어라라~?'처럼 선생님을 살살 놀리고 떠보며 신나게 티키타카한다.";
+    await repository.upsertStudent(
+      _draftFromStudent(
+        seeded,
+        systemPrompt: legacyPrompt,
+        typingStyle: legacyStyle,
+      ),
+    );
+
+    await seedInitialDataIfEmpty(repository);
+    final refreshed = await repository.watchStudent(seeded.id).first;
+    expect(refreshed?.systemPrompt, contains('가볍고 밝고 장난스러우면서 귀여운 반말'));
+    expect(refreshed?.typingStyle, contains('소악마 반말'));
+
+    await repository.upsertStudent(
+      _draftFromStudent(
+        refreshed!,
+        systemPrompt: '사용자가 직접 수정한 무츠키 프롬프트',
+        typingStyle: legacyStyle,
+      ),
+    );
+    await seedInitialDataIfEmpty(repository);
+    final preserved = await repository.watchStudent(seeded.id).first;
+    expect(preserved?.systemPrompt, '사용자가 직접 수정한 무츠키 프롬프트');
+    expect(preserved?.typingStyle, contains('소악마 반말'));
+  });
+
+  test('initial seed refreshes only untouched grade and age prompt headers', () async {
+    await seedInitialDataIfEmpty(repository);
+    final catalogEntry = (await loadStudentCatalog()).singleWhere(
+      (entry) => entry.name == '마코토',
+    );
+    final seeded = (await repository.getAllActiveStudents()).singleWhere(
+      (student) => student.name == '마코토',
+    );
+    final oldPrompt = catalogEntry.systemPrompt.replaceFirst(
+      '(3학년 · 18세, 유급한 3학년)다.',
+      '(3학년)다.',
+    );
+    await repository.upsertStudent(
+      _draftFromStudent(
+        seeded,
+        systemPrompt: oldPrompt,
+        typingStyle: seeded.typingStyle,
+      ),
+    );
+
+    await seedInitialDataIfEmpty(repository);
+    final refreshed = await repository.watchStudent(seeded.id).first;
+    expect(
+      refreshed?.systemPrompt,
+      startsWith(
+        "너는 게헨나 판데모니움 소사이어티 소속 학생 '하누마 마코토'(마코토) (3학년 · 18세, 유급한 3학년)다.",
+      ),
+    );
+
+    await repository.upsertStudent(
+      _draftFromStudent(
+        refreshed!,
+        systemPrompt: oldPrompt.replaceFirst('판데모니움 소사이어티의 의장.', '사용자가 수정한 설명.'),
+        typingStyle: refreshed.typingStyle,
+      ),
+    );
+    await seedInitialDataIfEmpty(repository);
+    final preserved = await repository.watchStudent(seeded.id).first;
+    expect(preserved?.systemPrompt, contains('사용자가 수정한 설명.'));
+    expect(preserved?.systemPrompt, startsWith("너는 게헨나 판데모니움 소사이어티 소속 학생 '하누마 마코토'(마코토) (3학년)다."));
+  });
+
   test(
     'failed foreign-key write leaves no domain row or outbox entry',
     () async {
@@ -630,6 +723,25 @@ StudentDraft _studentDraft({String? id, required String name}) {
     fanonMemePrompt: '로컬 팬덤 밈',
   );
 }
+
+StudentDraft _draftFromStudent(
+  Student student, {
+  required String systemPrompt,
+  required String typingStyle,
+}) => StudentDraft(
+  id: student.id,
+  name: student.name,
+  school: student.school,
+  club: student.club,
+  statusMessage: student.statusMessage,
+  avatarPath: student.avatarPath,
+  systemPrompt: systemPrompt,
+  typingStyle: typingStyle,
+  fanonMemePrompt: student.fanonMemePrompt,
+  moodState: student.moodState,
+  moodNote: student.moodNote,
+  isPinned: student.isPinned,
+);
 
 Map<String, Object?> _remoteStudent(
   String id, {
