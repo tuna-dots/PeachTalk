@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 abstract final class PeachTalkColors {
@@ -32,19 +34,36 @@ ThemeData buildPeachTalkTheme() {
     outline: PeachTalkColors.borderSubtle,
   );
 
+  final primaryFontFamily = Platform.isMacOS
+      ? 'Apple SD Gothic Neo'
+      : Platform.isWindows
+      ? 'Pretendard'
+      : null;
+  final fallbackFontFamilies = Platform.isMacOS
+      ? const [
+          '.AppleSystemUIFont',
+          'Helvetica Neue',
+          'Apple Symbols',
+          'Apple Color Emoji',
+        ]
+      : Platform.isWindows
+      ? const [
+          'Malgun Gothic',
+          'Segoe UI',
+          'Segoe UI Symbol',
+          'Segoe UI Emoji',
+        ]
+      : const [
+          'Noto Sans CJK KR',
+          'Noto Color Emoji',
+        ];
+
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: PeachTalkColors.chatCanvas,
-    fontFamily: 'Pretendard',
-    fontFamilyFallback: const [
-      'Malgun Gothic',
-      'Segoe UI',
-      'Segoe UI Emoji',
-      'Segoe UI Symbol',
-      'Apple Color Emoji',
-      'Noto Color Emoji',
-    ],
+    fontFamily: primaryFontFamily,
+    fontFamilyFallback: fallbackFontFamilies,
     appBarTheme: const AppBarTheme(
       backgroundColor: PeachTalkColors.surfaceWhite,
       surfaceTintColor: Colors.transparent,
