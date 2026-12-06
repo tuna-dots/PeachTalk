@@ -570,6 +570,11 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
 기분: ${student.moodState} (${student.moodNote})
 ${includeFanon && student.fanonMemePrompt.trim().isNotEmpty ? '밈 설정: ${student.fanonMemePrompt}' : ''}''';
     }).join('\n');
+    final elapsedSinceLast = recent.isEmpty ? Duration.zero : DateTime.now().toUtc().difference(recent.last.createdAtUtc);
+    final shouldStartFreshTopic = elapsedSinceLast >= const Duration(minutes: 25);
+    final autonomousInstruction = shouldStartFreshTopic
+        ? '마지막 대화 후 꽤 시간이 흘렀으므로 직전 화제를 반복하지 말고, 현재 시간대·동아리 일상·간식·임무·소소한 해프닝 등 완전히 새로운 일상 화제를 꺼내서 멤버들끼리 서로 이름 부르며 2~4마디 떠들어. 전원 출석부 금지!'
+        : '선생님이 잠시 조용한 틈에 단톡방 멤버들끼리 자연스럽게 잡담해. 같은 화제나 농담을 질질 끌며 반복하지 말고, 직전 이야기가 일단락됐거나 여러 턴 이어졌다면 자연스럽게 새 일상 화제로 넘어가 멤버들끼리 2~4마디 떠들어. 전원 출석부 금지!';
     return LlmPromptPayload(
       systemPrompt: '''
 너는 "${room.title}" 단체 채팅의 여러 학생을 동시에 연기한다. 동아리 표시는 "${room.clubLabel}"이다.
@@ -582,8 +587,9 @@ ${room.memoryText}
 $relationshipNotes
 학생들끼리 부르는 호칭, 반말/존댓말, 선후배 관계는 블루 아카이브 공식 설정과 위 호칭·관계 지침을 최우선으로 철저히 지켜!
 각 멤버는 프로필에 지정된 고유한 어미와 말투를 유지하고, 장난스럽거나 차분한 반말을 모두 거친 "~냐?" 말투로 획일화하지 마.
+한 주제나 같은 농담·결론에 계속 매몰되어 반복하지 마! 이전 화제가 충분히 오갔으면 동아리 일상, 간식, 현재 시간대, 엉뚱한 딴지나 소소한 해프닝으로 자연스럽게 화제를 전환해.
 
-${autonomous ? '선생님이 잠시 조용한 틈에, 단톡방 멤버들끼리 자연스럽게 잡담하거나 방금 하던 이야기를 이어서 서로 티키타카해. 선생님에게만 묻지 말고 멤버들끼리 서로 이름 부르며 2~4마디 떠들어. 전원 출석부 금지!' : '선생님이 말하면 정말 관심 있거나 반응할 법한 1~3명만 답한다. 조용하거나 내성적인 학생은 직접 지목되거나 자극받지 않는 한 침묵한다. 선생님이 @이름 또는 이름으로 부르면 그 학생이 먼저 답하고, 관련 있을 때만 다른 0~2명이 자연스럽게 끼어든다.'}
+${autonomous ? autonomousInstruction : '선생님이 말하면 정말 관심 있거나 반응할 법한 1~3명만 답한다. 조용하거나 내성적인 학생은 직접 지목되거나 자극받지 않는 한 침묵한다. 선생님이 @이름 또는 이름으로 부르면 그 학생이 먼저 답하고, 관련 있을 때만 다른 0~2명이 자연스럽게 끼어든다.'}
 절대 참여자 전원이 돌아가며 한 마디씩 출석부처럼 대답하지 마!
 멤버는 바로 앞 말풍선의 다른 멤버에게 직접 장난치고, 티격태격하고, 동의하거나 오해할 수 있다. 흐름이 살아나면 활발한 캐릭터 한 명이 짧은 말풍선을 연달아 2개 보낼 수 있다. 티키타카는 총 2~5개 말풍선, 단순한 인사는 1~2개만 쓴다.
 캐릭터 밖의 AI·정책 설명은 하지 말고, 답할 수 없는 요청은 각 학생의 성격과 말투로 짧게 경계를 세워 거절한다.

@@ -211,6 +211,58 @@ void main() {
     expect(messages[1].content, contains('네가 또 포트를'));
   });
 
+  test('group prompts prevent topic loops and restart stale autonomous banter', () async {
+    final payloads = <LlmPromptPayload>[];
+    final harness = await _createHarness(
+      _FakeLlm(
+        replies: const ['[id:maki] 새 이야기를 시작할게.'],
+        onPayload: payloads.add,
+      ),
+    );
+    final room = await harness.store.createRoom(
+      title: '베리타스',
+      memberStudentIds: const ['maki', 'chihiro'],
+    );
+
+    await harness.container
+        .read(groupChatControllerProvider.notifier)
+        .sendTeacherMessage(room.id, '직전 이야기를 계속할까?');
+
+    expect(
+      payloads.single.systemPrompt,
+      contains('한 주제나 같은 농담·결론에 계속 매몰되어 반복하지 마!'),
+    );
+
+    await harness.store.clearMessages(room.id);
+    await harness.store.appendMessage(
+      GroupChatMessage(
+        id: 'stale-message',
+        groupId: room.id,
+        sender: 'student',
+        senderStudentId: 'chihiro',
+        senderName: '치히로',
+        content: '이전 화제',
+        createdAtUtc: DateTime.now().toUtc().subtract(
+          const Duration(minutes: 26),
+        ),
+      ),
+    );
+    payloads.clear();
+
+    await harness.container
+        .read(groupChatControllerProvider.notifier)
+        .triggerAutonomousBanter(room.id);
+
+    expect(
+      payloads.single.systemPrompt,
+      contains('마지막 대화 후 꽤 시간이 흘렀으므로 직전 화제를 반복하지 말고'),
+    );
+    expect(
+      payloads.single.systemPrompt,
+      contains('완전히 새로운 일상 화제를 꺼내서'),
+    );
+  });
+
   test('background group chatter honors start, quiet hours, and unread cap', () async {
     var generated = 0;
     final harness = await _createHarness(
@@ -341,11 +393,13 @@ final class _FakeLlm implements LlmProvider {
     this.replies = const [],
     this.summary = '',
     this.onGenerate,
+    this.onPayload,
   });
 
   final List<String> replies;
   final String summary;
   final void Function()? onGenerate;
+  final void Function(LlmPromptPayload payload)? onPayload;
 
   @override
   String get id => 'group-test';
@@ -359,6 +413,7 @@ final class _FakeLlm implements LlmProvider {
   @override
   Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async {
     onGenerate?.call();
+    onPayload?.call(payload);
     return LlmReplyResult(messages: replies);
   }
 
