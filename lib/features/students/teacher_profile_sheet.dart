@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/peachtalk_theme.dart';
+import '../../core/widgets/prompt_symbol_bar.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/local/models/local_models.dart';
 
@@ -116,12 +117,14 @@ class _TeacherProfileSheetState extends ConsumerState<TeacherProfileSheet> {
               controller: _sharedNotesController,
               minLines: 6,
               maxLines: 8,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '선생님 소개 (신상 / 페르소나)',
                 hintText: '예: 평소 성격, 취미, 좋아하는 음식, 학생들과의 관계나 역할극 설정 등을 자유롭게 적어 주세요.',
                 alignLabelWithHint: true,
               ),
             ),
+            PromptSymbolBar(controller: _sharedNotesController),
             const SizedBox(height: 24),
             Row(
               children: [

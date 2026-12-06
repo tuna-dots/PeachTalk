@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/group_chat_store.dart';
 import '../../data/local/local_providers.dart';
+import '../../core/widgets/prompt_symbol_bar.dart';
 import '../chat/sticker_catalog.dart';
 import '../students/student_profile_sheet.dart';
 import '../students/widgets/student_avatar.dart';
@@ -39,6 +41,8 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
   late final GroupChatController _controller;
   bool _showStickers = false;
   int _messageCount = 0;
+  bool _sawRoom = false;
+  bool _closing = false;
 
   @override
   void initState() {
@@ -92,10 +96,26 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = ref.watch(groupChatRoomsProvider).value ?? const [];
+    final roomsAsync = ref.watch(groupChatRoomsProvider);
+    final rooms = roomsAsync.value ?? const [];
     GroupChatRoom? room;
     for (final candidate in rooms) {
       if (candidate.id == widget.groupId) room = candidate;
+    }
+    if (roomsAsync.hasValue) {
+      if (room != null) {
+        _sawRoom = true;
+      } else if (_sawRoom && !_closing) {
+        _closing = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (widget.standaloneWindow &&
+              !Platform.environment.containsKey('FLUTTER_TEST')) {
+            exit(0);
+          } else if (mounted) {
+            Navigator.of(context).maybePop();
+          }
+        });
+      }
     }
     final summaries = ref.watch(studentSummariesProvider).value ?? const [];
     final studentsById = <String, Student>{
@@ -174,7 +194,98 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
       onPressed: room == null ? null : () => _showMembers(room, members),
       icon: const Icon(Icons.group_outlined),
     ),
+    PopupMenuButton<_RoomMenuAction>(
+      tooltip: '더보기',
+      icon: const Icon(Icons.more_vert),
+      enabled: room != null,
+      onSelected: (action) {
+        if (room == null) return;
+        switch (action) {
+          case _RoomMenuAction.clearMessages:
+            unawaited(_confirmClearMessages(room.id));
+          case _RoomMenuAction.deleteRoom:
+            unawaited(_confirmDeleteRoom(room.id));
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _RoomMenuAction.clearMessages,
+          child: Text('대화 내용 비우기'),
+        ),
+        PopupMenuItem(
+          value: _RoomMenuAction.deleteRoom,
+          child: Text('단톡방 삭제'),
+        ),
+      ],
+    ),
   ];
+
+  Future<void> _confirmClearMessages(String groupId) async {
+    var resetMemory = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('대화 내용 비우기'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('단톡방의 모든 대화 내용을 비울까요? 이 작업은 되돌릴 수 없습니다.'),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('단톡방 기억 메모도 함께 초기화'),
+                value: resetMemory,
+                onChanged: (value) =>
+                    setDialogState(() => resetMemory = value ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('비우기'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final store = ref.read(groupChatStoreProvider);
+    await store.clearMessages(groupId);
+    if (resetMemory) await store.updateRoomMemory(groupId, '');
+    if (mounted) _snack('단톡방 대화 내용을 비웠습니다.');
+  }
+
+  Future<void> _confirmDeleteRoom(String groupId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('단톡방 삭제'),
+        content: const Text('이 단톡방과 모든 대화 내용을 삭제할까요? 이 작업은 되돌릴 수 없습니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await ref.read(groupChatStoreProvider).deleteRoom(groupId);
+  }
 
   Future<void> _syncMemory(String groupId) async {
     try {
@@ -236,12 +347,17 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
               controller: relationships,
               minLines: 3,
               maxLines: 15,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '서로 부르는 호칭 · 관계 지침',
                 hintText: '예: 하루카 → 아루: "아루 님" (존댓말), 마키 → 치히로: "치히로 선배"',
                 border: OutlineInputBorder(),
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PromptSymbolBar(controller: relationships),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -277,11 +393,16 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
               controller: memory,
               minLines: 3,
               maxLines: 15,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '단톡방 기억 메모 (최대 15줄)',
                 border: OutlineInputBorder(),
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PromptSymbolBar(controller: memory),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -468,6 +589,8 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
     ),
   );
 }
+
+enum _RoomMenuAction { clearMessages, deleteRoom }
 
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.message, required this.student});

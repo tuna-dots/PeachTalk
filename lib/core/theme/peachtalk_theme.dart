@@ -37,6 +37,14 @@ ThemeData buildPeachTalkTheme() {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: PeachTalkColors.chatCanvas,
     fontFamily: 'Pretendard',
+    fontFamilyFallback: const [
+      'Malgun Gothic',
+      'Segoe UI',
+      'Segoe UI Emoji',
+      'Segoe UI Symbol',
+      'Apple Color Emoji',
+      'Noto Color Emoji',
+    ],
     appBarTheme: const AppBarTheme(
       backgroundColor: PeachTalkColors.surfaceWhite,
       surfaceTintColor: Colors.transparent,

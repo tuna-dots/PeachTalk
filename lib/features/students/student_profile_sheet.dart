@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/peachtalk_theme.dart';
+import '../../core/widgets/prompt_symbol_bar.dart';
 import '../../data/local/local_providers.dart';
 import '../../data/local/models/local_models.dart';
 import '../chat/chat_providers.dart';
@@ -321,32 +322,38 @@ class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
               controller: _systemPromptController,
               minLines: 5,
               maxLines: 10,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '캐릭터 설정 (System Prompt)',
                 alignLabelWithHint: true,
               ),
             ),
+            PromptSymbolBar(controller: _systemPromptController),
             const SizedBox(height: 16),
             TextField(
               controller: _typingStyleController,
               minLines: 3,
               maxLines: 6,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '말투 스타일',
                 alignLabelWithHint: true,
               ),
             ),
+            PromptSymbolBar(controller: _typingStyleController),
             const SizedBox(height: 16),
             TextField(
               controller: _fanonMemePromptController,
               minLines: 3,
               maxLines: 6,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 labelText: '2차창작 밈 프롬프트 (설정에서 ON일 때만 반영)',
                 hintText: '예: 팬덤에서 유명한 밈이나 개그 포인트를 적어 두세요.',
                 alignLabelWithHint: true,
               ),
             ),
+            PromptSymbolBar(controller: _fanonMemePromptController),
             const SizedBox(height: 24),
             Text(
               '선톡 성향',
@@ -387,11 +394,13 @@ class _StudentProfileSheetState extends ConsumerState<StudentProfileSheet> {
               controller: _memoryController,
               minLines: 6,
               maxLines: 12,
+              keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
                 hintText: '- 기억할 내용을 한 줄씩 입력해 주세요.',
                 alignLabelWithHint: true,
               ),
             ),
+            PromptSymbolBar(controller: _memoryController),
             const SizedBox(height: 8),
             Text(
               '현재 $lineCount / 15줄',
