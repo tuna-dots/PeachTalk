@@ -7,6 +7,7 @@ import '../../data/local/group_chat_store.dart';
 import '../../data/local/local_providers.dart';
 import '../students/widgets/student_avatar.dart';
 import 'group_chat_providers.dart';
+import 'group_relationship_presets.dart';
 
 Future<GroupChatRoom?> showCreateGroupChatDialog(
   BuildContext context,
@@ -72,6 +73,9 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
       title: '${group.club} 단톡방',
       clubLabel: '${group.school} · ${group.club}',
       memberStudentIds: group.students.map((e) => e.id).toList(),
+      relationshipNotes: buildDefaultRelationshipNotes(
+        group.students.map((e) => e.id),
+      ),
     );
     if (mounted) Navigator.pop(context, room);
   }
@@ -95,6 +99,7 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
       final room = await store.createRoom(
         title: title,
         memberStudentIds: _selected.toList(),
+        relationshipNotes: buildDefaultRelationshipNotes(_selected),
       );
       if (mounted) Navigator.pop(context, room);
     } else {

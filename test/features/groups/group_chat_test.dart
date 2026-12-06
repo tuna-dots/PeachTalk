@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peachtalk/data/llm/llm_provider.dart';
+import 'package:peachtalk/data/llm/secure_credential_store.dart';
 import 'package:peachtalk/data/local/app_database.dart';
 import 'package:peachtalk/data/local/drift_repository.dart';
 import 'package:peachtalk/data/local/group_chat_store.dart';
@@ -11,6 +12,8 @@ import 'package:peachtalk/data/local/models/local_models.dart';
 import 'package:peachtalk/features/chat/chat_providers.dart';
 import 'package:peachtalk/features/groups/group_chat_controller.dart';
 import 'package:peachtalk/features/groups/group_chat_providers.dart';
+import 'package:peachtalk/features/proactive/proactive_providers.dart';
+import 'package:peachtalk/features/settings/settings_providers.dart';
 
 void main() {
   test('GroupChatStore persists the complete room lifecycle', () async {
@@ -128,7 +131,107 @@ void main() {
       expect(row.memoryText, contains('[단톡: 베리타스] 선생님과 배포 계획을 정했다.'));
       expect(row.memoryText, contains('[단톡: 베리타스] 오류 로그를 함께 확인했다.'));
     }
-    expect((await harness.store.watchRooms().first).single.lastMemorySyncMessageCount, 1);
+    final updatedRoom = (await harness.store.watchRooms().first).single;
+    expect(updatedRoom.memoryText, contains('선생님과 배포 계획을 정했다.'));
+    expect(updatedRoom.memoryText, contains('오류 로그를 함께 확인했다.'));
+    expect(updatedRoom.lastMemorySyncMessageCount, 1);
+  });
+
+  test('triggerAutonomousBanter persists student-to-student bubbles', () async {
+    final harness = await _createHarness(
+      const _FakeLlm(
+        replies: [
+          '[id:maki] 치히로, 아까 그 로그 봤어?',
+          '[id:chihiro] 봤어. 네가 또 포트를 열어 뒀더라.',
+          '[id:maki] 실험이었다니까.',
+        ],
+      ),
+    );
+    final room = await harness.store.createRoom(
+      title: '베리타스',
+      memberStudentIds: const ['maki', 'chihiro'],
+    );
+
+    await harness.container
+        .read(groupChatControllerProvider.notifier)
+        .triggerAutonomousBanter(room.id);
+
+    final messages = await harness.store.watchMessages(room.id).first;
+    expect(messages, hasLength(3));
+    expect(messages.every((message) => message.sender == 'student'), isTrue);
+    expect(messages.map((message) => message.senderStudentId), [
+      'maki',
+      'chihiro',
+      'maki',
+    ]);
+    expect(messages[1].content, contains('네가 또 포트를'));
+  });
+
+  test('background group chatter honors start, quiet hours, and unread cap', () async {
+    var generated = 0;
+    final harness = await _createHarness(
+      _FakeLlm(
+        replies: const [
+          '[id:maki] 치히로, 아직 보고 있어?',
+          '[id:chihiro] 응. 금방 끝나.',
+        ],
+        onGenerate: () => generated++,
+      ),
+    );
+    final empty = await harness.store.createRoom(
+      title: '빈 방',
+      memberStudentIds: const ['maki', 'chihiro'],
+    );
+    final eligible = await harness.store.createRoom(
+      title: '베리타스',
+      memberStudentIds: const ['maki', 'chihiro'],
+    );
+    final capped = await harness.store.createRoom(
+      title: '알림 누적 방',
+      memberStudentIds: const ['maki', 'chihiro'],
+    );
+    final oldAt = DateTime(2026, 12, 5, 20).toUtc();
+    await harness.store.appendMessage(
+      GroupChatMessage(
+        id: 'eligible-start',
+        groupId: eligible.id,
+        sender: 'teacher',
+        senderName: '선생님',
+        content: '계속 이야기해.',
+        createdAtUtc: oldAt,
+      ),
+    );
+    for (var index = 0; index < 6; index++) {
+      await harness.store.appendMessage(
+        GroupChatMessage(
+          id: 'capped-$index',
+          groupId: capped.id,
+          sender: 'student',
+          senderStudentId: 'maki',
+          senderName: '마키',
+          content: '누적 $index',
+          createdAtUtc: oldAt.add(Duration(minutes: index)),
+        ),
+        incrementUnread: true,
+      );
+    }
+
+    final controller = harness.container.read(groupChatControllerProvider.notifier);
+    await controller.runBackgroundAutoChatterCycle(
+      nowUtc: DateTime(2026, 12, 6, 2).toUtc(),
+    );
+    expect(generated, 0);
+
+    await controller.runBackgroundAutoChatterCycle(
+      nowUtc: DateTime(2026, 12, 6, 14).toUtc(),
+    );
+    expect(generated, 1);
+    expect(await harness.store.watchMessages(empty.id).first, isEmpty);
+    expect(await harness.store.watchMessages(eligible.id).first, hasLength(3));
+    final rooms = await harness.store.watchRooms().first;
+    expect(rooms.singleWhere((room) => room.id == eligible.id).unreadCount, 2);
+    expect(rooms.singleWhere((room) => room.id == capped.id).unreadCount, 6);
+    expect(await harness.store.watchMessages(capped.id).first, hasLength(6));
   });
 }
 
@@ -171,12 +274,16 @@ Future<({
   final store = GroupChatStore(baseDir: dir);
   final container = ProviderContainer(
     overrides: [
+      secureKeyValueStoreProvider.overrideWithValue(
+        InMemorySecureKeyValueStore(),
+      ),
       appDatabaseProvider.overrideWithValue(database),
       groupChatStoreProvider.overrideWithValue(store),
       llmProviderProvider.overrideWithValue(llm),
       bubbleDelayCalculatorProvider.overrideWithValue((_, _) => Duration.zero),
     ],
   );
+  await container.read(proactiveSettingsControllerProvider.future);
   addTearDown(() async {
     container.dispose();
     await database.close();
@@ -186,10 +293,15 @@ Future<({
 }
 
 final class _FakeLlm implements LlmProvider {
-  const _FakeLlm({this.replies = const [], this.summary = ''});
+  const _FakeLlm({
+    this.replies = const [],
+    this.summary = '',
+    this.onGenerate,
+  });
 
   final List<String> replies;
   final String summary;
+  final void Function()? onGenerate;
 
   @override
   String get id => 'group-test';
@@ -201,8 +313,10 @@ final class _FakeLlm implements LlmProvider {
   Future<bool> isConfigured() async => true;
 
   @override
-  Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async =>
-      LlmReplyResult(messages: replies);
+  Future<LlmReplyResult> generateReply(LlmPromptPayload payload) async {
+    onGenerate?.call();
+    return LlmReplyResult(messages: replies);
+  }
 
   @override
   Future<String> summarizeMemory(MemorySummaryRequest request) async => summary;

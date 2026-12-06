@@ -44,3 +44,27 @@ final groupChatControllerProvider =
     NotifierProvider<GroupChatController, GroupChatUiState>(
       GroupChatController.new,
     );
+
+final groupBackgroundChatterRunnerProvider = Provider<Timer?>((ref) {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
+
+  var cycleRunning = false;
+  Future<void> runCycle() async {
+    if (cycleRunning) return;
+    cycleRunning = true;
+    try {
+      await ref
+          .read(groupChatControllerProvider.notifier)
+          .runBackgroundAutoChatterCycle();
+    } finally {
+      cycleRunning = false;
+    }
+  }
+
+  final timer = Timer.periodic(
+    const Duration(minutes: 15),
+    (_) => unawaited(runCycle()),
+  );
+  ref.onDispose(timer.cancel);
+  return timer;
+});

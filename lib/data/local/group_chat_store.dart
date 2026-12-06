@@ -20,6 +20,9 @@ final class GroupChatRoom {
     this.lastMessageAtUtc,
     required this.unreadCount,
     required this.lastMemorySyncMessageCount,
+    this.memoryText = '',
+    this.relationshipNotes = '',
+    this.autoChatterEnabled = true,
   });
 
   final String id;
@@ -34,6 +37,9 @@ final class GroupChatRoom {
   final DateTime? lastMessageAtUtc;
   final int unreadCount;
   final int lastMemorySyncMessageCount;
+  final String memoryText;
+  final String relationshipNotes;
+  final bool autoChatterEnabled;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -48,6 +54,9 @@ final class GroupChatRoom {
     'lastMessageAtUtc': lastMessageAtUtc?.toUtc().toIso8601String(),
     'unreadCount': unreadCount,
     'lastMemorySyncMessageCount': lastMemorySyncMessageCount,
+    'memoryText': memoryText,
+    'relationshipNotes': relationshipNotes,
+    'autoChatterEnabled': autoChatterEnabled,
   };
 
   factory GroupChatRoom.fromJson(Map<String, Object?> json) => GroupChatRoom(
@@ -68,6 +77,9 @@ final class GroupChatRoom {
     unreadCount: json['unreadCount'] as int? ?? 0,
     lastMemorySyncMessageCount:
         json['lastMemorySyncMessageCount'] as int? ?? 0,
+    memoryText: json['memoryText'] as String? ?? '',
+    relationshipNotes: json['relationshipNotes'] as String? ?? '',
+    autoChatterEnabled: json['autoChatterEnabled'] as bool? ?? true,
   );
 
   GroupChatRoom copyWith({
@@ -81,6 +93,9 @@ final class GroupChatRoom {
     DateTime? lastMessageAtUtc,
     int? unreadCount,
     int? lastMemorySyncMessageCount,
+    String? memoryText,
+    String? relationshipNotes,
+    bool? autoChatterEnabled,
     bool clearLastMessage = false,
   }) => GroupChatRoom(
     id: id,
@@ -102,6 +117,9 @@ final class GroupChatRoom {
     unreadCount: unreadCount ?? this.unreadCount,
     lastMemorySyncMessageCount:
         lastMemorySyncMessageCount ?? this.lastMemorySyncMessageCount,
+    memoryText: memoryText ?? this.memoryText,
+    relationshipNotes: relationshipNotes ?? this.relationshipNotes,
+    autoChatterEnabled: autoChatterEnabled ?? this.autoChatterEnabled,
   );
 }
 
@@ -225,6 +243,7 @@ final class GroupChatStore {
     required String title,
     String clubLabel = '',
     required List<String> memberStudentIds,
+    String relationshipNotes = '',
   }) async {
     late GroupChatRoom created;
     await _serial(() async {
@@ -240,6 +259,7 @@ final class GroupChatStore {
         updatedAtUtc: now,
         unreadCount: 0,
         lastMemorySyncMessageCount: 0,
+        relationshipNotes: relationshipNotes,
       );
       await _saveRooms([...rooms, created]);
     });
@@ -315,6 +335,23 @@ final class GroupChatStore {
       _updateRoom(
         groupId,
         (room) => room.copyWith(lastMemorySyncMessageCount: messageCount),
+      );
+
+  Future<void> updateRoomMemory(String groupId, String memoryText) =>
+      _updateRoom(groupId, (room) => room.copyWith(memoryText: memoryText));
+
+  Future<void> updateRoomRelationshipNotes(
+    String groupId,
+    String relationshipNotes,
+  ) => _updateRoom(
+    groupId,
+    (room) => room.copyWith(relationshipNotes: relationshipNotes),
+  );
+
+  Future<void> setAutoChatterEnabled(String groupId, bool enabled) =>
+      _updateRoom(
+        groupId,
+        (room) => room.copyWith(autoChatterEnabled: enabled),
       );
 
   Future<void> _updateRoom(

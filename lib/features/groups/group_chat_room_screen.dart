@@ -13,6 +13,7 @@ import '../students/widgets/student_avatar.dart';
 import 'create_group_dialog.dart';
 import 'group_chat_controller.dart';
 import 'group_chat_providers.dart';
+import 'group_relationship_presets.dart';
 
 class GroupChatRoomScreen extends ConsumerStatefulWidget {
   const GroupChatRoomScreen({
@@ -148,6 +149,21 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
   );
 
   List<Widget> _actions(GroupChatRoom? room, List<Student> members) => [
+    if (room != null)
+      IconButton(
+        tooltip: room.autoChatterEnabled ? '자율 수다 켜짐' : '자율 수다 꺼짐',
+        onPressed: () => unawaited(
+          _controller.setAutoChatterEnabled(
+            room.id,
+            !room.autoChatterEnabled,
+          ),
+        ),
+        icon: Icon(
+          room.autoChatterEnabled
+              ? Icons.forum_rounded
+              : Icons.forum_outlined,
+        ),
+      ),
     IconButton(
       tooltip: '기억 반영',
       onPressed: room == null ? null : () => _syncMemory(room.id),
@@ -174,11 +190,25 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _showMembers(GroupChatRoom room, List<Student> members) async {
+    final memory = TextEditingController(text: room.memoryText);
+    final defaultRelationships = buildDefaultRelationshipNotes(
+      room.memberStudentIds,
+    );
+    final relationships = TextEditingController(
+      text: room.relationshipNotes.trim().isNotEmpty
+          ? room.relationshipNotes
+          : defaultRelationships,
+    );
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 12,
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final student in members)
             ListTile(
               leading: StudentAvatar(
@@ -200,6 +230,102 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
               },
             ),
           const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: TextField(
+              controller: relationships,
+              minLines: 3,
+              maxLines: 15,
+              decoration: const InputDecoration(
+                labelText: '서로 부르는 호칭 · 관계 지침',
+                hintText: '예: 하루카 → 아루: "아루 님" (존댓말), 마키 → 치히로: "치히로 선배"',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await _controller.saveGroupRelationshipNotes(
+                      room.id,
+                      relationships.text,
+                    );
+                    if (mounted) _snack('호칭 지침을 저장했습니다.');
+                  },
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('호칭 저장'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    relationships.text = defaultRelationships;
+                  },
+                  icon: const Icon(Icons.refresh_outlined),
+                  label: const Text('기본 호칭 불러오기'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: TextField(
+              controller: memory,
+              minLines: 3,
+              maxLines: 15,
+              decoration: const InputDecoration(
+                labelText: '단톡방 기억 메모 (최대 15줄)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await _controller.saveGroupMemoryManually(
+                      room.id,
+                      memory.text,
+                    );
+                    if (mounted) _snack('단톡방 기억을 저장했습니다.');
+                  },
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('기억 저장'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await _controller.syncGroupMemoryToMembers(room.id);
+                    if (!sheetContext.mounted) return;
+                    final updated = (await ref
+                            .read(groupChatRoomsProvider.future))
+                        .where((candidate) => candidate.id == room.id)
+                        .firstOrNull;
+                    if (updated != null) memory.text = updated.memoryText;
+                    if (mounted) _snack('대화 내용을 기억에 반영했습니다.');
+                  },
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: const Text('대화 내용 자동 정리'),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.record_voice_over_outlined),
+            title: const Text('애들끼리 떠들기'),
+            subtitle: const Text('지금 멤버들끼리 대화를 이어갑니다.'),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              unawaited(_controller.triggerAutonomousBanter(room.id));
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('방 이름·멤버 편집'),
@@ -216,9 +342,12 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
               await ref.read(groupChatStoreProvider).clearMessages(room.id);
             },
           ),
-        ]),
+          ]),
+        ),
       ),
     );
+    memory.dispose();
+    relationships.dispose();
   }
 
   Widget _messages(List<Student> members, String? typingLabel) {

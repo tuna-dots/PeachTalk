@@ -131,6 +131,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen>
     ref.watch(syncControllerProvider);
     ref.watch(syncTickerProvider);
     ref.watch(proactiveTickerProvider);
+    ref.watch(groupBackgroundChatterRunnerProvider);
     final proactiveBanner = ref.watch(latestProactiveBannerProvider);
     final summariesAsync = ref.watch(studentSummariesProvider);
     ref.watch(groupChatStoreProvider);

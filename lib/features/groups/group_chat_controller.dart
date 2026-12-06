@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -19,6 +21,7 @@ import '../chat/sticker_catalog.dart';
 import '../proactive/proactive_providers.dart';
 import '../settings/settings_providers.dart';
 import 'group_chat_providers.dart';
+import 'group_relationship_presets.dart';
 
 final class GroupSpeakerBubble {
   const GroupSpeakerBubble({required this.student, required this.content});
@@ -93,16 +96,27 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
   late final DriftRepository _repository;
   late final BubbleDelayCalculator _delayCalculator;
   final Set<String> _syncingGroupIds = {};
+  final Random _random = Random();
+  Timer? _autoChatterTimer;
+  String? _openGroupId;
+  int _consecutiveAutoBursts = 0;
+  bool _autoChatterRunning = false;
+  bool _backgroundAutoChatterCycleRunning = false;
+  DateTime? _lastBackgroundAutoChatterAtUtc;
 
   @override
   GroupChatUiState build() {
     _store = ref.read(groupChatStoreProvider);
     _repository = ref.read(driftRepositoryProvider);
     _delayCalculator = ref.read(bubbleDelayCalculatorProvider);
+    ref.onDispose(() => _autoChatterTimer?.cancel());
     return const GroupChatUiState();
   }
 
   Future<void> openRoom(String groupId) async {
+    _cancelAutoChatterTimer();
+    _openGroupId = groupId;
+    _consecutiveAutoBursts = 0;
     ref.read(activeGroupChatIdProvider.notifier).setGroupId(groupId);
     await _store.markRoomRead(groupId);
     if (!ref.mounted) return;
@@ -111,9 +125,15 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
           .read(localNotificationServiceProvider)
           .cancelNotification('group:$groupId'),
     );
+    final room = await _findRoom(groupId);
+    if (room?.autoChatterEnabled ?? false) _scheduleAutoChatter(groupId);
   }
 
   void closeRoom(String groupId) {
+    if (_openGroupId == groupId) {
+      _openGroupId = null;
+      _cancelAutoChatterTimer();
+    }
     if (ref.read(activeGroupChatIdProvider) == groupId) {
       ref.read(activeGroupChatIdProvider.notifier).setGroupId(null);
     }
@@ -130,6 +150,8 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
   }
 
   Future<void> sendTeacherMessage(String groupId, String rawText) async {
+    _cancelAutoChatterTimer();
+    _consecutiveAutoBursts = 0;
     await _sendTeacherMessage(groupId, rawText, appendTeacher: true);
   }
 
@@ -243,12 +265,205 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
       if (messages.length - latestRoom.lastMemorySyncMessageCount >= 6) {
         unawaited(syncGroupMemoryToMembers(groupId));
       }
+      if (_openGroupId == groupId && latestRoom.autoChatterEnabled) {
+        _scheduleAutoChatter(groupId);
+      }
     } on Object catch (_) {
       if (ref.mounted) {
         _setError(groupId, '답장을 불러오지 못했습니다. 다시 시도해 주세요.');
       }
     } finally {
       if (ref.mounted) _setTyping(groupId, null);
+    }
+  }
+
+  Future<void> setAutoChatterEnabled(String groupId, bool enabled) async {
+    if (!enabled) _cancelAutoChatterTimer();
+    await _store.setAutoChatterEnabled(groupId, enabled);
+    if (enabled && _openGroupId == groupId) {
+      _consecutiveAutoBursts = 0;
+      _scheduleAutoChatter(groupId);
+    }
+  }
+
+  Future<void> triggerAutonomousBanter(String groupId) async {
+    if (_autoChatterRunning) return;
+    final room = await _findRoom(groupId);
+    if (room == null) return;
+    final members = await _loadMembers(room.memberStudentIds);
+    if (members.isEmpty) return;
+    _autoChatterRunning = true;
+    _setError(groupId, null);
+    try {
+      final teacher = await _repository.getTeacherProfile();
+      final recent = (await _store.watchMessages(groupId).first)
+          .reversed
+          .take(24)
+          .toList(growable: false)
+          .reversed
+          .toList(growable: false);
+      final memories = <String, String>{};
+      for (final member in members) {
+        memories[member.id] =
+            (await _repository.watchStudentMemory(member.id).first)
+                    ?.memoryText ??
+                '';
+      }
+      if (!ref.mounted) return;
+      final payload = _buildPayload(
+        room: room,
+        members: members,
+        memories: memories,
+        teacherName: teacher?.displayName ?? '선생님',
+        sharedNotes: teacher?.sharedNotes ?? '',
+        includeFanon:
+            ref.read(aiSettingsControllerProvider).value?.includeFanonMemes ??
+            false,
+        recent: recent,
+        autonomous: true,
+      );
+      final result = await _generateWithRetry(
+        ref.read(llmProviderProvider),
+        payload,
+        members.first,
+      );
+      final bubbles = result.messages
+          .map((raw) => parseGroupSpeakerBubble(raw, members))
+          .where((bubble) => bubble.content.isNotEmpty)
+          .take(4)
+          .toList(growable: false);
+      await _appendStudentBubbles(groupId, room, bubbles);
+    } on Object {
+      if (ref.mounted) _setError(groupId, '자율 수다를 불러오지 못했습니다.');
+    } finally {
+      _autoChatterRunning = false;
+      if (ref.mounted) _setTyping(groupId, null);
+    }
+  }
+
+  Future<void> runBackgroundAutoChatterCycle({DateTime? nowUtc}) async {
+    if (_backgroundAutoChatterCycleRunning || _autoChatterRunning) return;
+    _backgroundAutoChatterCycleRunning = true;
+    try {
+      final currentUtc = (nowUtc ?? DateTime.now()).toUtc();
+      final settings = ref.read(proactiveSettingsControllerProvider).value;
+      if (settings == null) return;
+      final teacher = await _repository.getTeacherProfile();
+      if (settings.isQuietHour(
+        currentUtc.toLocal(),
+        teacherSharedNotes: teacher?.sharedNotes,
+      )) {
+        return;
+      }
+      if (!await ref.read(llmProviderProvider).isConfigured()) return;
+
+      final lastBackground = _lastBackgroundAutoChatterAtUtc;
+      if (lastBackground != null &&
+          currentUtc.difference(lastBackground) < const Duration(minutes: 35)) {
+        return;
+      }
+
+      final activeGroupId = ref.read(activeGroupChatIdProvider);
+      final eligible = (await _store.watchRooms().first).where((room) {
+        final lastMessageAtUtc = room.lastMessageAtUtc;
+        if (!room.autoChatterEnabled ||
+            lastMessageAtUtc == null ||
+            (room.lastMessagePreview ?? '').trim().isEmpty ||
+            activeGroupId == room.id ||
+            state.typingLabelByGroupId.containsKey(room.id) ||
+            room.unreadCount >= 6) {
+          return false;
+        }
+        return currentUtc.difference(lastMessageAtUtc.toUtc()) >=
+            _backgroundIntervalFor(room.id, currentUtc);
+      }).toList(growable: false)
+        ..sort((a, b) => a.lastMessageAtUtc!.compareTo(b.lastMessageAtUtc!));
+      if (eligible.isEmpty) return;
+
+      _lastBackgroundAutoChatterAtUtc = currentUtc;
+      await triggerAutonomousBanter(eligible.first.id);
+    } finally {
+      _backgroundAutoChatterCycleRunning = false;
+    }
+  }
+
+  Duration _backgroundIntervalFor(String roomId, DateTime nowUtc) {
+    final local = nowUtc.toLocal();
+    final dayBucket = '${local.year}-${local.month}-${local.day}';
+    var hash = 0x811c9dc5;
+    for (final codeUnit in '$roomId:$dayBucket'.codeUnits) {
+      hash ^= codeUnit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    final jitter = 0.75 + (hash / 0xffffffff) * 0.70;
+    return Duration(minutes: (90 * jitter).round());
+  }
+
+  void _scheduleAutoChatter(String groupId) {
+    _cancelAutoChatterTimer();
+    if (Platform.environment.containsKey('FLUTTER_TEST') ||
+        _openGroupId != groupId ||
+        _consecutiveAutoBursts >= 2) {
+      return;
+    }
+    _autoChatterTimer = Timer(
+      Duration(seconds: 22 + _random.nextInt(19)),
+      () async {
+        if (_openGroupId != groupId) return;
+        final room = await _findRoom(groupId);
+        if (room == null || !room.autoChatterEnabled) return;
+        await triggerAutonomousBanter(groupId);
+        if (_openGroupId != groupId) return;
+        _consecutiveAutoBursts++;
+        _scheduleAutoChatter(groupId);
+      },
+    );
+  }
+
+  void _cancelAutoChatterTimer() {
+    _autoChatterTimer?.cancel();
+    _autoChatterTimer = null;
+  }
+
+  Future<void> _appendStudentBubbles(
+    String groupId,
+    GroupChatRoom room,
+    List<GroupSpeakerBubble> bubbles,
+  ) async {
+    for (var index = 0; index < bubbles.length; index++) {
+      if (!ref.mounted) return;
+      final bubble = bubbles[index];
+      _setTyping(groupId, '${bubble.student.name} 입력 중…');
+      await Future<void>.delayed(_delayCalculator(bubble.content, index));
+      if (!ref.mounted || _openGroupId != null && _openGroupId != groupId) {
+        return;
+      }
+      final isActive = ref.read(activeGroupChatIdProvider) == groupId;
+      await _store.appendMessage(
+        GroupChatMessage(
+          id: const Uuid().v4(),
+          groupId: groupId,
+          sender: 'student',
+          senderStudentId: bubble.student.id,
+          senderName: bubble.student.name,
+          content: bubble.content,
+          createdAtUtc: DateTime.now().toUtc(),
+        ),
+        incrementUnread: !isActive,
+      );
+      final notificationsEnabled =
+          ref.read(proactiveSettingsControllerProvider).value?.osNotificationsEnabled ??
+          true;
+      if (!isActive && notificationsEnabled && ref.mounted) {
+        unawaited(
+          ref.read(localNotificationServiceProvider).showMessageNotification(
+            title: room.title,
+            body:
+                '${bubble.student.name}: ${effectiveNotificationBody(bubble.content)}',
+            studentId: 'group:$groupId',
+          ),
+        );
+      }
     }
   }
 
@@ -264,7 +479,7 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
       if (unsynced.isEmpty) return;
       final summary = await ref.read(llmProviderProvider).summarizeMemory(
         MemorySummaryRequest(
-          currentMemoryText: '',
+          currentMemoryText: room.memoryText,
           unsummarizedMessages: unsynced
               .map(
                 (message) => LlmPromptMessage(
@@ -276,6 +491,13 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
               .toList(growable: false),
         ),
       );
+      final updatedRoomMemory = normalizeMemoryText(
+        _deduplicateMemoryLines([
+          ...room.memoryText.split(RegExp(r'\r?\n')),
+          ...summary.split(RegExp(r'\r?\n')),
+        ]).join('\n'),
+      );
+      await _store.updateRoomMemory(groupId, updatedRoomMemory);
       final groupLines = summary
           .split(RegExp(r'\r?\n'))
           .map((line) => line.trim().replaceFirst(RegExp(r'^[-•]\s*'), ''))
@@ -306,6 +528,14 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
     }
   }
 
+  Future<void> saveGroupMemoryManually(
+    String groupId,
+    String memoryText,
+  ) => _store.updateRoomMemory(groupId, normalizeMemoryText(memoryText));
+
+  Future<void> saveGroupRelationshipNotes(String groupId, String notes) =>
+      _store.updateRoomRelationshipNotes(groupId, notes.trim());
+
   void clearError(String groupId) => _setError(groupId, null);
 
   LlmPromptPayload _buildPayload({
@@ -316,7 +546,12 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
     required String sharedNotes,
     required bool includeFanon,
     required List<GroupChatMessage> recent,
+    bool autonomous = false,
   }) {
+    final memberIds = members.map((student) => student.id);
+    final relationshipNotes = room.relationshipNotes.trim().isNotEmpty
+        ? room.relationshipNotes.trim()
+        : buildDefaultRelationshipNotes(memberIds);
     final profiles = members.map((student) {
       return '''
 [학생]
@@ -335,8 +570,16 @@ ${includeFanon && student.fanonMemePrompt.trim().isNotEmpty ? '밈 설정: ${stu
 너는 "${room.title}" 단체 채팅의 여러 학생을 동시에 연기한다. 동아리 표시는 "${room.clubLabel}"이다.
 $profiles
 
-가장 관련 있는 화자 1~4명을 골라 자연스럽게 답한다. 선생님이 이름 또는 @이름으로 부른 학생은 반드시 말해야 한다.
-동아리 친구끼리 서로의 말에 반응하고 장난도 치는 활기찬 티키타카를 권장한다.
+[이 단톡방의 자체 기억 메모]
+${room.memoryText}
+
+[서로 부르는 호칭 · 관계 지침]
+$relationshipNotes
+학생들끼리 부르는 호칭, 반말/존댓말, 선후배 관계는 블루 아카이브 공식 설정과 위 호칭·관계 지침을 최우선으로 철저히 지켜!
+
+${autonomous ? '선생님이 잠시 조용한 틈에, 단톡방 멤버들끼리 자연스럽게 잡담하거나 방금 하던 이야기를 이어서 서로 티키타카해. 선생님에게만 묻지 말고 멤버들끼리 서로 이름 부르며 2~4마디 떠들어. 전원 출석부 금지!' : '선생님이 말하면 정말 관심 있거나 반응할 법한 1~3명만 답한다. 조용하거나 내성적인 학생은 직접 지목되거나 자극받지 않는 한 침묵한다. 선생님이 @이름 또는 이름으로 부르면 그 학생이 먼저 답하고, 관련 있을 때만 다른 0~2명이 자연스럽게 끼어든다.'}
+절대 참여자 전원이 돌아가며 한 마디씩 출석부처럼 대답하지 마!
+멤버는 바로 앞 말풍선의 다른 멤버에게 직접 장난치고, 티격태격하고, 동의하거나 오해할 수 있다. 흐름이 살아나면 활발한 캐릭터 한 명이 짧은 말풍선을 연달아 2개 보낼 수 있다. 티키타카는 총 2~5개 말풍선, 단순한 인사는 1~2개만 쓴다.
 캐릭터 밖의 AI·정책 설명은 하지 말고, 답할 수 없는 요청은 각 학생의 성격과 말투로 짧게 경계를 세워 거절한다.
 반드시 JSON messages 배열의 모든 항목을 "[id:<studentId>] <대사>" 형식으로 시작한다. id는 위 학생 목록의 값만 쓴다.
 ''',
@@ -344,7 +587,7 @@ $profiles
       teacherDisplayName: teacherName,
       sharedNotes: sharedNotes,
       memoryText: members
-          .map((student) => '[${student.name}] ${memories[student.id] ?? ''}')
+          .map((student) => '[${student.name}의 1:1 기억] ${memories[student.id] ?? ''}')
           .join('\n'),
       recentMessages: recent
           .map(

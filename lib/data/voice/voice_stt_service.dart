@@ -305,8 +305,9 @@ final class MultiBackendVoiceSttService implements VoiceSttService {
         ],
       }),
     );
-    _requireSuccess(response.statusCode, response.body, 'Gemini transcription');
-    final decoded = jsonDecode(response.body);
+    final responseBody = utf8.decode(response.bodyBytes, allowMalformed: true);
+    _requireSuccess(response.statusCode, responseBody, 'Gemini transcription');
+    final decoded = jsonDecode(responseBody);
     if (decoded is! Map) {
       throw const FormatException('Invalid Gemini response.');
     }

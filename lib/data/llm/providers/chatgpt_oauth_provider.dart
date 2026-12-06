@@ -376,11 +376,11 @@ class ChatGptOAuthProvider implements LlmProvider {
         body: requestBody,
       );
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw LlmException(
-          _responseFailure(response.statusCode, response.body),
-        );
+        final errorBody = utf8.decode(response.bodyBytes, allowMalformed: true);
+        throw LlmException(_responseFailure(response.statusCode, errorBody));
       }
-      final text = _extractResponseText(response.body);
+      final body = utf8.decode(response.bodyBytes);
+      final text = _extractResponseText(body);
       if (text.trim().isEmpty) {
         throw const LlmException('ChatGPT 응답에서 생성된 텍스트를 찾지 못했습니다.');
       }

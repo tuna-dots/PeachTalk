@@ -625,6 +625,47 @@ void main() {
       },
     );
 
+    test('decodes UTF-8 Korean SSE without a charset header', () async {
+      final credentials = SecureCredentialStore(
+        InMemorySecureKeyValueStore(),
+      );
+      await credentials.saveChatGptCredentials(
+        ChatGptOAuthCredentials(
+          extAgentHostId: 'host',
+          clientId: 'client',
+          accessToken: 'valid-token',
+          refreshToken: 'refresh',
+          expiresAtUtc: DateTime.utc(2031),
+          model: 'gpt-stream',
+        ),
+      );
+      final sse =
+          'data: {"type":"response.output_text.delta","delta":"{\\"messages\\":[\\"한글 응답\\"]}"}\n\n'
+          'data: [DONE]\n\n';
+      final client = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(sse),
+          200,
+          headers: {'content-type': 'text/event-stream'},
+        ),
+      );
+      final provider = ChatGptOAuthProvider(
+        credentialStore: credentials,
+        httpClient: client,
+        utcClock: _FixedClock(DateTime.utc(2030)),
+        config: ChatGptOAuthConfig(
+          responsesEndpoint: responsesEndpoint,
+          tokenEndpoint: tokenEndpoint,
+        ),
+      );
+
+      final result = await provider.generateReply(promptPayload);
+
+      expect(result.messages, ['한글 응답']);
+      expect(result.messages.single, isNot(contains('�')));
+      expect(result.messages.single, isNot(contains('í')));
+    });
+
     test(
       'refreshes an expired token and persists the new access token',
       () async {

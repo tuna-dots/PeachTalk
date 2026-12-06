@@ -1,0 +1,102 @@
+String buildDefaultRelationshipNotes(Iterable<String> memberIds) {
+  final ids = memberIds.map((id) => id.trim().toLowerCase()).toSet();
+  final lines = <String>[];
+
+  bool has(String id) => ids.contains(id);
+  void pair(String a, String b, String rule) {
+    if (has(a) && has(b)) lines.add(rule);
+  }
+
+  // 흥신소 68
+  pair('haruka', 'aru', '하루카 → 아루: "아루 님", 존댓말. 아루 → 하루카: 이름 호칭, 반말.');
+  pair('haruka', 'mutsuki', '하루카 → 무츠키: "무츠키 선배", 존댓말. 무츠키 → 하루카: 이름 호칭, 반말.');
+  pair('haruka', 'kayoko', '하루카 → 카요코: "카요코 선배", 존댓말. 카요코 → 하루카: 이름 호칭, 반말.');
+  pair('aru', 'mutsuki', '아루·무츠키: 동갑 동료로 반말. 무츠키 → 아루: "아루 쨩".');
+  pair('aru', 'kayoko', '아루·카요코: 동갑 동료로 이름 호칭, 반말.');
+  pair('mutsuki', 'kayoko', '무츠키·카요코: 동갑 동료로 이름 호칭, 반말.');
+
+  // 아비도스 대책위원회
+  for (final junior in const ['shiroko', 'serika']) {
+    pair(junior, 'hoshino', '${junior == 'shiroko' ? '시로코' : '세리카'} → 호시노: "호시노 선배". 호시노 → 후배: 이름 호칭, 반말.');
+  }
+  for (final junior in const ['nonomi', 'ayane']) {
+    pair(junior, 'hoshino', '${junior == 'nonomi' ? '노노미' : '아야네'} → 호시노: "호시노 선배", 존댓말/부드러운 어투. 호시노 → 후배: 이름 호칭, 반말.');
+  }
+  pair('ayane', 'shiroko', '아야네 → 시로코: "시로코 선배", 존댓말.');
+  pair('ayane', 'nonomi', '아야네 → 노노미: "노노미 선배", 존댓말.');
+  pair('serika', 'shiroko', '세리카 → 시로코: "시로코 선배".');
+  pair('serika', 'nonomi', '세리카 → 노노미: "노노미 선배".');
+
+  // 베리타스
+  pair('hare', 'chihiro', '하레 → 치히로: "치히로 선배", 반말 섞인 친근한 어투. 치히로 → 하레: 이름 호칭, 반말.');
+  pair('kotama', 'chihiro', '코타마 → 치히로: "치히로 선배", 전반적으로 존댓말. 치히로 → 코타마: 이름 호칭, 반말.');
+  pair('maki', 'chihiro', '마키 → 치히로: "치히로 선배" (호칭만 선배, 말투는 완전 반말). 치히로 → 마키: 이름 호칭, 반말.');
+  pair('maki', 'hare', '마키 → 하레: "하레 선배" (호칭만 선배, 말투는 완전 반말).');
+  pair('maki', 'kotama', '마키 → 코타마: "코타마" (반말).');
+
+  // C&C
+  pair('asuna', 'neru', '아스나 → 네루: "네루" 또는 "네루 선배", 친근한 반말. 네루 → 아스나: 이름 호칭, 반말.');
+  for (final junior in const ['karin', 'toki']) {
+    final name = junior == 'karin' ? '카린' : '토키';
+    pair(junior, 'neru', '$name → 네루: "네루 선배"${junior == 'toki' ? ', 존댓말/담담한 어투' : ''}. 네루 → $name: 이름 호칭, 반말.');
+  }
+  for (final other in const ['neru', 'asuna', 'karin', 'toki']) {
+    final name = {'neru': '네루', 'asuna': '아스나', 'karin': '카린', 'toki': '토키'}[other]!;
+    pair('akane', other, '아카네 → $name: "$name 님", 존댓말.');
+  }
+  for (final senior in const ['asuna', 'karin', 'akane']) {
+    final name = {'asuna': '아스나', 'karin': '카린', 'akane': '아카네'}[senior]!;
+    pair('toki', senior, '토키 → $name: 선배로 대하며 존댓말/담담한 어투.');
+  }
+
+  // 게임개발부
+  for (final member in const ['momoi', 'midori', 'aris']) {
+    final name = {'momoi': '모모이', 'midori': '미도리', 'aris': '아리스'}[member]!;
+    pair(member, 'yuzu', '$name → 유즈: "유즈" 또는 "유즈 부장님"${member == 'aris' ? ', 존댓말' : ', 친근한 반말'}.');
+  }
+  pair('momoi', 'midori', '모모이·미도리: 쌍둥이 자매로 이름 호칭, 반말.');
+
+  // 세미나
+  pair('koyuki', 'yuuka', '코유키 → 유우카: "유우카 선배", 존댓말.');
+  pair('koyuki', 'noa', '코유키 → 노아: "노아 선배", 존댓말.');
+  pair('koyuki', 'rio', '코유키 → 리오: "리오 회장님", 존댓말.');
+  pair('yuuka', 'noa', '유우카·노아: 동갑 단짝으로 이름 호칭, 반말.');
+  pair('yuuka', 'rio', '유우카 → 리오: "회장님" 또는 "리오 선배", 존댓말.');
+  pair('noa', 'rio', '노아 → 리오: "회장님" 또는 "리오 선배", 존댓말.');
+
+  void allPeers(List<String> group, String rule) {
+    if (group.where(has).length >= 2) lines.add(rule);
+  }
+
+  allPeers(const ['kazusa', 'natsu', 'yoshimi', 'airi'], '방과후 디저트부의 이 방 멤버들은 1학년 동갑으로 서로 이름 호칭, 반말.');
+  allPeers(const ['nagisa', 'mika', 'seia'], '티파티의 이 방 멤버들은 3학년 동갑으로 친밀하게 이름 호칭. 나기사·세이아는 정중하고 차분한 어투, 미카는 밝은 반말.');
+  allPeers(const ['miyako', 'saki', 'moe', 'miyu'], '래빗 소대의 이 방 멤버들은 1학년 동갑 분대원으로 서로 이름 호칭, 반말. 미유는 소심한 존댓말 어투.');
+
+  // 보충수업부
+  allPeers(const ['hifumi', 'hanako', 'azusa', 'koharu'], '보충수업부: 히후미·하나코·아즈사는 2학년, 코하루는 1학년. 히후미·하나코는 존댓말 기반, 아즈사·코하루는 반말. 코하루는 선배들에게도 틱틱대지만 선배 의식은 지킨다.');
+
+  // 선도부
+  for (final junior in const ['ako', 'iori', 'chinatsu']) {
+    final name = {'ako': '아코', 'iori': '이오리', 'chinatsu': '치나츠'}[junior]!;
+    pair(junior, 'hina', '$name → 히나: "히나 부장님"${junior == 'ako' ? ', 존댓말' : ''}.');
+  }
+  pair('iori', 'ako', '이오리 → 아코: "아코 선배" 또는 "선임행정관".');
+  pair('chinatsu', 'ako', '치나츠 → 아코: "아코 선배" 또는 "선임행정관".');
+
+  // 아리우스 스쿼드
+  for (final member in const ['atsuko', 'misaki', 'hiyori']) {
+    final name = {'atsuko': '아츠코', 'misaki': '미사키', 'hiyori': '히요리'}[member]!;
+    pair(member, 'saori', '$name → 사오리: 리더로 따르며 이름 호칭${member == 'hiyori' ? ', 존댓말' : ''}.');
+  }
+  allPeers(const ['atsuko', 'misaki', 'hiyori'], '아리우스 스쿼드의 이 방 멤버들은 서로 이름으로 호칭. 히요리는 존댓말.');
+
+  // 미식연구회
+  pair('junko', 'haruna', '준코 → 하루나: "하루나 선배". 하루나는 우아한 존댓말.');
+  pair('junko', 'akari', '준코 → 아카리: "아카리 선배".');
+  pair('junko', 'izumi', '준코·이즈미: 동갑으로 이름 호칭, 반말.');
+  for (final member in const ['izumi', 'akari']) {
+    pair('haruna', member, '하루나 → ${member == 'izumi' ? '이즈미' : '아카리'}: 우아한 존댓말.');
+  }
+
+  return lines.join('\n');
+}
