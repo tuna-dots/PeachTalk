@@ -191,8 +191,8 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
 
   Future<void> _showMembers(GroupChatRoom room, List<Student> members) async {
     final memory = TextEditingController(text: room.memoryText);
-    final defaultRelationships = buildDefaultRelationshipNotes(
-      room.memberStudentIds,
+    final defaultRelationships = buildDefaultRelationshipNotesForStudents(
+      members,
     );
     final relationships = TextEditingController(
       text: room.relationshipNotes.trim().isNotEmpty

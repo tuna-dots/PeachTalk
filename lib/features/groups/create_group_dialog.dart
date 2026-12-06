@@ -73,8 +73,8 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
       title: '${group.club} 단톡방',
       clubLabel: '${group.school} · ${group.club}',
       memberStudentIds: group.students.map((e) => e.id).toList(),
-      relationshipNotes: buildDefaultRelationshipNotes(
-        group.students.map((e) => e.id),
+      relationshipNotes: buildDefaultRelationshipNotesForStudents(
+        group.students,
       ),
     );
     if (mounted) Navigator.pop(context, room);
@@ -96,10 +96,14 @@ class _GroupEditorDialogState extends ConsumerState<_GroupEditorDialog>
         ? _suggestedTitle(students)
         : _title.text.trim();
     if (widget.room == null) {
+      final chosenStudents =
+          students.where((s) => _selected.contains(s.id)).toList();
       final room = await store.createRoom(
         title: title,
         memberStudentIds: _selected.toList(),
-        relationshipNotes: buildDefaultRelationshipNotes(_selected),
+        relationshipNotes: buildDefaultRelationshipNotesForStudents(
+          chosenStudents,
+        ),
       );
       if (mounted) Navigator.pop(context, room);
     } else {

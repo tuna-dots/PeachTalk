@@ -39,14 +39,16 @@ GroupSpeakerBubble parseGroupSpeakerBubble(
   final idMatch = RegExp(r'^\[id:([^\]]+)\]\s*(.*)$', dotAll: true).firstMatch(text);
   if (idMatch != null) {
     final id = idMatch.group(1)!.trim();
+    final remainder = idMatch.group(2)!.trim();
     for (final member in members) {
-      if (member.id == id) {
+      if (member.id == id || member.name == id) {
         return GroupSpeakerBubble(
           student: member,
-          content: idMatch.group(2)!.trim(),
+          content: remainder,
         );
       }
     }
+    return GroupSpeakerBubble(student: members.first, content: remainder);
   }
   for (final member in members) {
     final escapedName = RegExp.escape(member.name);
@@ -548,14 +550,12 @@ final class GroupChatController extends Notifier<GroupChatUiState> {
     required List<GroupChatMessage> recent,
     bool autonomous = false,
   }) {
-    final memberIds = members.map((student) => student.id);
     final relationshipNotes = room.relationshipNotes.trim().isNotEmpty
         ? room.relationshipNotes.trim()
-        : buildDefaultRelationshipNotes(memberIds);
+        : buildDefaultRelationshipNotesForStudents(members);
     final profiles = members.map((student) {
       return '''
 [학생]
-id: ${student.id}
 이름: ${student.name}
 학교: ${student.school}
 동아리: ${student.club}
@@ -581,7 +581,7 @@ ${autonomous ? '선생님이 잠시 조용한 틈에, 단톡방 멤버들끼리 
 절대 참여자 전원이 돌아가며 한 마디씩 출석부처럼 대답하지 마!
 멤버는 바로 앞 말풍선의 다른 멤버에게 직접 장난치고, 티격태격하고, 동의하거나 오해할 수 있다. 흐름이 살아나면 활발한 캐릭터 한 명이 짧은 말풍선을 연달아 2개 보낼 수 있다. 티키타카는 총 2~5개 말풍선, 단순한 인사는 1~2개만 쓴다.
 캐릭터 밖의 AI·정책 설명은 하지 말고, 답할 수 없는 요청은 각 학생의 성격과 말투로 짧게 경계를 세워 거절한다.
-반드시 JSON messages 배열의 모든 항목을 "[id:<studentId>] <대사>" 형식으로 시작한다. id는 위 학생 목록의 값만 쓴다.
+반드시 JSON messages 배열의 모든 항목을 "[<학생 이름>] <대사>" 형식으로 시작한다. 예: "[${members.first.name}] 안녕하세요!" (위 학생 목록의 이름만 쓰고, 절대로 [id:...]나 영문 UUID를 쓰지 마.)
 ''',
       typingStyle: '각 말풍선은 짧고 모바일 메신저답게 작성한다.',
       teacherDisplayName: teacherName,

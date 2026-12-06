@@ -1,3 +1,20 @@
+import '../../data/local/app_database.dart';
+
+String buildDefaultRelationshipNotesForStudents(Iterable<Student> students) {
+  final keys = <String>[];
+  for (final student in students) {
+    keys.add(student.id);
+    final avatar = student.avatarPath.trim();
+    if (avatar.isNotEmpty) {
+      final fileName = avatar.split(RegExp(r'[/\\]')).last;
+      final dotIndex = fileName.lastIndexOf('.');
+      final slug = dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
+      if (slug.isNotEmpty) keys.add(slug);
+    }
+  }
+  return buildDefaultRelationshipNotes(keys);
+}
+
 String buildDefaultRelationshipNotes(Iterable<String> memberIds) {
   final ids = memberIds.map((id) => id.trim().toLowerCase()).toSet();
   final lines = <String>[];
