@@ -75,6 +75,50 @@ String buildDefaultRelationshipNotesForStudents(Iterable<Student> students) {
   return buildDefaultRelationshipNotes(keys);
 }
 
+String studentGradeAgeLabel(Student student) {
+  final keys = <String>[];
+  final avatar = student.avatarPath.trim();
+  if (avatar.isNotEmpty) {
+    final fileName = avatar.split(RegExp(r'[/\\]')).last;
+    final dotIndex = fileName.lastIndexOf('.');
+    final slug = dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
+    if (slug.isNotEmpty) keys.add(slug);
+  }
+  keys.add(student.id);
+
+  final honorifics = _studentHonorificsCache;
+  _StudentHonorifics? entry;
+  if (honorifics != null) {
+    for (final key in keys) {
+      entry = honorifics[key];
+      if (entry != null) break;
+    }
+  }
+  if (entry == null) {
+    return [student.school, student.club]
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
+  }
+  if (entry.ageNote.contains('유급한 3학년')) {
+    final year = entry.year == '정학' ? '정학(유급 3학년)' : '유급 3학년';
+    return '$year · ${entry.age}';
+  }
+  if (entry.ageNote.contains('초등부')) {
+    return '초등부 1학년 · ${entry.age}';
+  }
+  if (entry.ageNote.contains('월반')) {
+    return '1학년(월반) · ${entry.age}';
+  }
+  if (entry.year.isNotEmpty && entry.age.isNotEmpty) {
+    return '${entry.year} · ${entry.age}';
+  }
+  return entry.age.isNotEmpty
+      ? entry.age
+      : [student.school, student.club]
+            .where((value) => value.isNotEmpty)
+            .join(' · ');
+}
+
 String buildDefaultRelationshipNotes(Iterable<String> memberIds) {
   final ids = memberIds.map((id) => id.trim().toLowerCase()).toSet();
   final lines = <String>[];

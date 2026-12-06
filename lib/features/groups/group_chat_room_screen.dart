@@ -301,176 +301,424 @@ class _GroupChatRoomScreenState extends ConsumerState<GroupChatRoomScreen> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _showMembers(GroupChatRoom room, List<Student> members) async {
+    await loadStudentHonorifics();
+    if (!mounted) return;
     final memory = TextEditingController(text: room.memoryText);
     final scrollController = ScrollController();
     final defaultRelationships = buildDefaultRelationshipNotesForStudents(
       members,
     );
+    final useDefaultRelationships = room.relationshipNotes.trim().isEmpty ||
+        isOutdatedBuiltInRelationshipNotes(room.relationshipNotes);
     final relationships = TextEditingController(
-      text: room.relationshipNotes.trim().isNotEmpty
-          ? room.relationshipNotes
-          : defaultRelationships,
+      text: useDefaultRelationships ? defaultRelationships : room.relationshipNotes,
     );
+    var autoChatter = room.autoChatterEnabled;
     try {
       await showModalBottomSheet<void>(
         context: context,
-        showDragHandle: true,
+        showDragHandle: false,
         isScrollControlled: true,
+        backgroundColor: Colors.transparent,
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
         ),
-        builder: (sheetContext) => SafeArea(
-          child: Scrollbar(
-            thumbVisibility: true,
-            controller: scrollController,
-            child: SingleChildScrollView(
-              controller: scrollController,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 12,
-          ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final student in members)
-            ListTile(
-              leading: StudentAvatar(
-                name: student.name,
-                avatarPath: student.avatarPath,
-                radius: 20,
-              ),
-              title: Text(student.name),
-              subtitle: Text(
-                [student.school, student.club].where((e) => e.isNotEmpty).join(' · '),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                showStudentProfileSheet(context, student.id);
-              },
-            ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              controller: relationships,
-              minLines: 3,
-              maxLines: 15,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                labelText: '서로 부르는 호칭 · 관계 지침',
-                hintText: '예: 하루카 → 아루: "아루 님" (존댓말), 마키 → 치히로: "치히로 선배"',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: PromptSymbolBar(controller: relationships),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    await _controller.saveGroupRelationshipNotes(
-                      room.id,
-                      relationships.text,
-                    );
-                    if (mounted) _snack('호칭 지침을 저장했습니다.');
-                  },
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('호칭 저장'),
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) {
+            Widget pill(String label, Color background, Color foreground) =>
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                );
+
+            Widget sectionCard(List<Widget> children) => Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFE8EAF0)),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A0F172A),
+                        blurRadius: 12,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: children,
+                  ),
+                );
+
+            Widget editor(TextEditingController controller) => TextField(
+                  controller: controller,
+                  minLines: 3,
+                  maxLines: 12,
+                  keyboardType: TextInputType.multiline,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.all(12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                );
+
+            const titleStyle = TextStyle(
+              color: Color(0xFF334155),
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            );
+
+            return SafeArea(
+              top: false,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: ColoredBox(
+                  color: const Color(0xFFFAFBFE),
+                  child: Column(
+                    children: [
+                      Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFFFFF5F8), Colors.white],
+                          ),
+                          border: Border(
+                            bottom: BorderSide(color: Color(0xFFF1DCE6)),
+                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(18, 14, 8, 13),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${room.title} 설정',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF9D174D),
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  const Text(
+                                    '152명 공식 호칭 DB · 학년/나이 자동 반영 · 언제든 편집 가능',
+                                    style: TextStyle(
+                                      color: Color(0xFF64748B),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '닫기',
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Scrollbar(
+                          thumbVisibility: true,
+                          controller: scrollController,
+                          child: SingleChildScrollView(
+                            controller: scrollController,
+                            padding: EdgeInsets.fromLTRB(
+                              14,
+                              14,
+                              14,
+                              MediaQuery.viewInsetsOf(sheetContext).bottom + 16,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                sectionCard([
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Text('참여 멤버 (${members.length}명)', style: titleStyle),
+                                      pill(
+                                        '학년 · 나이 반영',
+                                        const Color(0xFFFFF1F5),
+                                        const Color(0xFFBE185D),
+                                      ),
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        ),
+                                        onPressed: () {
+                                          Navigator.pop(sheetContext);
+                                          showEditGroupRoomDialog(this.context, ref, room);
+                                        },
+                                        icon: const Icon(Icons.edit_outlined, size: 16),
+                                        label: const Text('편집'),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      const spacing = 8.0;
+                                      final tileWidth = (constraints.maxWidth - spacing) / 2;
+                                      return Wrap(
+                                        spacing: spacing,
+                                        runSpacing: spacing,
+                                        children: [
+                                          for (final student in members)
+                                            SizedBox(
+                                              width: tileWidth,
+                                              child: InkWell(
+                                                borderRadius: BorderRadius.circular(10),
+                                                onTap: () {
+                                                  Navigator.pop(sheetContext);
+                                                  showStudentProfileSheet(this.context, student.id);
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(9),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF8FAFC),
+                                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                                    borderRadius: BorderRadius.circular(10),
+                                                  ),
+                                                  child: Row(
+                                                    children: [
+                                                      StudentAvatar(
+                                                        name: student.name,
+                                                        avatarPath: student.avatarPath,
+                                                        radius: 16,
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          children: [
+                                                            Text(
+                                                              student.name,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(
+                                                                fontSize: 13,
+                                                                fontWeight: FontWeight.w700,
+                                                              ),
+                                                            ),
+                                                            Text(
+                                                              studentGradeAgeLabel(student),
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(
+                                                                color: Color(0xFF64748B),
+                                                                fontSize: 10,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ]),
+                                const SizedBox(height: 10),
+                                sectionCard([
+                                  Row(
+                                    children: [
+                                      const Expanded(child: Text('자율 수다 (열린 방 · 닫힌 방)', style: titleStyle)),
+                                      pill(
+                                        autoChatter ? 'ON' : 'OFF',
+                                        autoChatter ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                                        autoChatter ? const Color(0xFF059669) : const Color(0xFF64748B),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 9),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Expanded(
+                                        child: Text(
+                                          '이미 시작한 단톡방은 창을 닫아 두어도 가끔 멤버들끼리 수다를 떨며 알림을 보냅니다. (수면 시간 보호 적용)',
+                                          style: TextStyle(color: Color(0xFF64748B), fontSize: 12, height: 1.4),
+                                        ),
+                                      ),
+                                      Switch(
+                                        value: autoChatter,
+                                        onChanged: (value) {
+                                          setSheetState(() => autoChatter = value);
+                                          unawaited(_controller.setAutoChatterEnabled(room.id, value));
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FilledButton.tonalIcon(
+                                      style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                                      onPressed: () => unawaited(_controller.triggerAutonomousBanter(room.id)),
+                                      icon: const Icon(Icons.forum_outlined, size: 17),
+                                      label: const Text('지금 애들끼리 떠들기'),
+                                    ),
+                                  ),
+                                ]),
+                                const SizedBox(height: 10),
+                                sectionCard([
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      const Text('서로 부르는 호칭 · 관계 지침', style: titleStyle),
+                                      pill('자동 채움', const Color(0xFFEEF5FF), const Color(0xFF2563EB)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  editor(relationships),
+                                  PromptSymbolBar(controller: relationships),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      FilledButton.tonalIcon(
+                                        onPressed: () async {
+                                          await _controller.saveGroupRelationshipNotes(room.id, relationships.text);
+                                          if (mounted) _snack('호칭 지침을 저장했습니다.');
+                                        },
+                                        icon: const Icon(Icons.save_outlined, size: 17),
+                                        label: const Text('호칭 저장'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => relationships.text = defaultRelationships,
+                                        icon: const Icon(Icons.refresh_outlined, size: 17),
+                                        label: const Text('기본 호칭 불러오기'),
+                                      ),
+                                    ],
+                                  ),
+                                ]),
+                                const SizedBox(height: 10),
+                                sectionCard([
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      const Text('단톡방 자체 기억 메모', style: titleStyle),
+                                      pill('직접 편집 가능', const Color(0xFFEEF5FF), const Color(0xFF2563EB)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  editor(memory),
+                                  PromptSymbolBar(controller: memory),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      FilledButton.tonalIcon(
+                                        onPressed: () async {
+                                          await _controller.saveGroupMemoryManually(room.id, memory.text);
+                                          if (mounted) _snack('단톡방 기억을 저장했습니다.');
+                                        },
+                                        icon: const Icon(Icons.save_outlined, size: 17),
+                                        label: const Text('기억 저장'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () async {
+                                          await _controller.syncGroupMemoryToMembers(room.id);
+                                          if (!sheetContext.mounted) return;
+                                          final updated = (await ref.read(groupChatRoomsProvider.future))
+                                              .where((candidate) => candidate.id == room.id)
+                                              .firstOrNull;
+                                          if (updated != null) memory.text = updated.memoryText;
+                                          if (mounted) _snack('대화 내용을 기억에 반영했습니다.');
+                                        },
+                                        icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                                        label: const Text('대화 내용 자동 정리'),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEEF5FF),
+                                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '참여 학생 ${members.length}명의 1:1 기억 메모에도 자동 연동됩니다.',
+                                      style: const TextStyle(color: Color(0xFF1D4ED8), fontSize: 12),
+                                    ),
+                                  ),
+                                ]),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () {
+                                        Navigator.pop(sheetContext);
+                                        unawaited(_confirmClearMessages(room.id));
+                                      },
+                                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                                      label: const Text('대화 내용 비우기'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Theme.of(context).colorScheme.error,
+                                        side: BorderSide(color: Theme.of(context).colorScheme.error),
+                                      ),
+                                      onPressed: () {
+                                        Navigator.pop(sheetContext);
+                                        unawaited(_confirmDeleteRoom(room.id));
+                                      },
+                                      icon: const Icon(Icons.delete_outline, size: 17),
+                                      label: const Text('단톡방 삭제'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    relationships.text = defaultRelationships;
-                  },
-                  icon: const Icon(Icons.refresh_outlined),
-                  label: const Text('기본 호칭 불러오기'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              controller: memory,
-              minLines: 3,
-              maxLines: 15,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                labelText: '단톡방 기억 메모 (최대 15줄)',
-                border: OutlineInputBorder(),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: PromptSymbolBar(controller: memory),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    await _controller.saveGroupMemoryManually(
-                      room.id,
-                      memory.text,
-                    );
-                    if (mounted) _snack('단톡방 기억을 저장했습니다.');
-                  },
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('기억 저장'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await _controller.syncGroupMemoryToMembers(room.id);
-                    if (!sheetContext.mounted) return;
-                    final updated = (await ref
-                            .read(groupChatRoomsProvider.future))
-                        .where((candidate) => candidate.id == room.id)
-                        .firstOrNull;
-                    if (updated != null) memory.text = updated.memoryText;
-                    if (mounted) _snack('대화 내용을 기억에 반영했습니다.');
-                  },
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('대화 내용 자동 정리'),
-                ),
-              ],
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.record_voice_over_outlined),
-            title: const Text('애들끼리 떠들기'),
-            subtitle: const Text('지금 멤버들끼리 대화를 이어갑니다.'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              unawaited(_controller.triggerAutonomousBanter(room.id));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text('방 이름·멤버 편집'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              showEditGroupRoomDialog(context, ref, room);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_sweep_outlined),
-            title: const Text('대화 비우기'),
-            onTap: () async {
-              Navigator.pop(sheetContext);
-              await ref.read(groupChatStoreProvider).clearMessages(room.id);
-            },
-          ),
-          ]),
-            ),
-          ),
+            );
+          },
         ),
       );
     } finally {

@@ -17,6 +17,29 @@ import 'package:peachtalk/features/proactive/proactive_providers.dart';
 import 'package:peachtalk/features/settings/settings_providers.dart';
 
 void main() {
+  test('student grade and age labels use honorific data', () async {
+    await loadStudentHonorifics();
+    Student student(String id, String avatarPath) => Student(
+      id: id,
+      name: id,
+      school: '',
+      club: '',
+      statusMessage: '',
+      avatarPath: avatarPath,
+      systemPrompt: '',
+      typingStyle: '',
+      fanonMemePrompt: '',
+      moodState: '',
+      moodNote: '',
+      isPinned: false,
+      updatedAt: DateTime.utc(2026),
+      isDeleted: false,
+    );
+
+    expect(studentGradeAgeLabel(student('kayoko-id', 'kayoko.png')), '유급 3학년 · 18세');
+    expect(studentGradeAgeLabel(student('mutsuki-id', 'mutsuki.png')), '2학년 · 16세');
+  });
+
   test('honorific data adds canon Problem Solver 68 relationships', () async {
     await loadStudentHonorifics();
     final notes = buildDefaultRelationshipNotes(const [
