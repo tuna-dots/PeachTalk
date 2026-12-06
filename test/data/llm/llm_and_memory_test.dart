@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:peachtalk/core/utils/utc_clock.dart';
+import 'package:peachtalk/data/llm/in_character_refusal.dart';
 import 'package:peachtalk/data/llm/llm_provider.dart';
 import 'package:peachtalk/data/llm/memory_summarizer.dart';
 import 'package:peachtalk/data/llm/prompt_assembler.dart';
@@ -32,6 +33,17 @@ void main() {
   );
 
   group('PromptAssembler', () {
+    test('welcomes wholesome romance without real-world minor framing', () {
+      final instruction = PromptAssembler()
+          .assembleChatPrompt(promptPayload)
+          .systemInstruction;
+
+      expect(instruction, contains('건전한 연애 감정'));
+      expect(instruction, contains('설렘, 고백, 데이트 약속'));
+      expect(instruction, contains('절대 선을 넘은 요청으로 오해하거나 거절하지 말고'));
+      expect(instruction, isNot(contains('십대 학생')));
+    });
+
     test('embeds Korean current time context', () {
       final hint = buildCurrentTimeContextHint(
         DateTime(2026, 10, 17, 19, 30),
@@ -175,6 +187,14 @@ void main() {
       );
       expect(result.messages, ['첫 문장.', '둘째 문장.']);
       expect(result.choices, isEmpty);
+    });
+  });
+
+  group('isSafetyBlockError', () {
+    test('matches specific policy blocks but not generic firewall errors', () {
+      expect(isSafetyBlockError(Exception('Connection blocked by firewall')), isFalse);
+      expect(isSafetyBlockError(Exception('prohibited_content')), isTrue);
+      expect(isSafetyBlockError(Exception('content_policy')), isTrue);
     });
   });
 

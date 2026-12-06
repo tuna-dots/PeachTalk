@@ -625,7 +625,7 @@ ${autonomous ? autonomousInstruction : '선생님이 말하면 정말 관심 있
     LlmProvider provider,
     LlmPromptPayload payload,
     Student refusalSpeaker,
-  ) async {
+  ) => (() async {
     try {
       late LlmReplyResult result;
       try {
@@ -645,7 +645,7 @@ ${autonomous ? autonomousInstruction : '선생님이 말하면 정말 관심 있
       }
       rethrow;
     }
-  }
+  })().timeout(const Duration(seconds: 110));
 
   LlmReplyResult _tagRefusal(LlmReplyResult result, Student student) =>
       LlmReplyResult(

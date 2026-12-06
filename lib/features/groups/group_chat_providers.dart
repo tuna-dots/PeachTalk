@@ -11,7 +11,7 @@ final groupChatStoreProvider = Provider<GroupChatStore>((ref) {
   Timer? refreshTimer;
   if ((Platform.isWindows || Platform.isMacOS) &&
       !Platform.environment.containsKey('FLUTTER_TEST')) {
-    refreshTimer = Timer.periodic(const Duration(milliseconds: 700), (_) {
+    refreshTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
       unawaited(store.refreshFromDisk());
     });
   }

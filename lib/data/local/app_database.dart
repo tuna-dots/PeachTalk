@@ -47,8 +47,17 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       if (!isInMemory) {
-        await customStatement('PRAGMA journal_mode = WAL');
-        await customStatement('PRAGMA busy_timeout = 5000');
+        await customStatement('PRAGMA busy_timeout = 8000');
+        final row = await customSelect(
+          'PRAGMA journal_mode',
+        ).getSingleOrNull();
+        final currentMode = row?.data.values.firstOrNull
+            ?.toString()
+            .toLowerCase();
+        if (currentMode != 'wal') {
+          await customStatement('PRAGMA journal_mode = WAL');
+        }
+        await customStatement('PRAGMA synchronous = NORMAL');
       }
       await customStatement('PRAGMA foreign_keys = ON');
     },

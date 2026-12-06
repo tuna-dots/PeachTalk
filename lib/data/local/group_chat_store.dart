@@ -191,6 +191,8 @@ final class GroupChatStore {
       {};
   Future<void> _writeTail = Future.value();
   String? _diskSignature;
+  Directory? _cachedRoot;
+  bool _refreshing = false;
 
   Stream<List<GroupChatRoom>> watchRooms() => Stream<List<GroupChatRoom>>.multi(
     (controller) async {
@@ -218,24 +220,32 @@ final class GroupChatStore {
       );
 
   Future<void> refreshFromDisk() async {
-    final root = await _root();
-    if (!await root.exists()) return;
-    final entries = await root.list().where((entry) => entry is File).toList();
-    final stats = await Future.wait(entries.map((entry) => entry.stat()));
-    final signature = List.generate(
-      entries.length,
-      (i) => '${entries[i].path}:${stats[i].size}:${stats[i].modified.microsecondsSinceEpoch}',
-    )..sort();
-    final next = signature.join('|');
-    if (_diskSignature == null) {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      final root = await _root();
+      if (!await root.exists()) return;
+      final entries = await root.list().where((entry) => entry is File).toList();
+      final stats = await Future.wait(entries.map((entry) => entry.stat()));
+      final signature = List.generate(
+        entries.length,
+        (i) => '${entries[i].path}:${stats[i].size}:${stats[i].modified.microsecondsSinceEpoch}',
+      )..sort();
+      final next = signature.join('|');
+      if (_diskSignature == null) {
+        _diskSignature = next;
+        return;
+      }
+      if (next == _diskSignature) return;
       _diskSignature = next;
-      return;
-    }
-    if (next == _diskSignature) return;
-    _diskSignature = next;
-    _roomsChanged.add(await _loadRooms());
-    for (final entry in _messageChanges.entries) {
-      entry.value.add(await _loadMessages(entry.key));
+      _roomsChanged.add(await _loadRooms());
+      for (final entry in _messageChanges.entries) {
+        entry.value.add(await _loadMessages(entry.key));
+      }
+    } on Object catch (_) {
+      // Ignore transient cross-process file system errors.
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -428,13 +438,36 @@ final class GroupChatStore {
 
   Future<void> _atomicWrite(File file, String contents) async {
     await file.parent.create(recursive: true);
-    final temporary = File('${file.path}.tmp');
+    final temporary = File(
+      '${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     await temporary.writeAsString(contents, flush: true);
-    if (await file.exists()) await file.delete();
-    await temporary.rename(file.path);
+    FileSystemException? lastError;
+    StackTrace? lastStackTrace;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        if (await file.exists()) await file.delete();
+        await temporary.rename(file.path);
+        return;
+      } on FileSystemException catch (error, stackTrace) {
+        lastError = error;
+        lastStackTrace = stackTrace;
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
+    }
+    try {
+      if (await temporary.exists()) await temporary.delete();
+    } on FileSystemException {
+      // Best-effort cleanup.
+    }
+    Error.throwWithStackTrace(lastError!, lastStackTrace!);
   }
 
   Future<Directory> _root() async {
+    final cached = _cachedRoot;
+    if (cached != null) return cached;
     Directory base;
     if (baseDir != null) {
       base = baseDir!;
@@ -447,7 +480,7 @@ final class GroupChatStore {
         base = Directory.systemTemp;
       }
     }
-    return Directory(path.join(base.path, 'group_chats'));
+    return _cachedRoot = Directory(path.join(base.path, 'group_chats'));
   }
 
   Future<File> _indexFile() async => File(path.join((await _root()).path, 'index.json'));

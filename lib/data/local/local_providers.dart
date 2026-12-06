@@ -23,6 +23,7 @@ final crossWindowDbRefreshProvider = Provider<Timer?>((ref) {
   }
 
   final database = ref.watch(appDatabaseProvider);
+  File? cachedDatabaseFile;
   String? previousSignature;
   var checking = false;
 
@@ -30,7 +31,8 @@ final crossWindowDbRefreshProvider = Provider<Timer?>((ref) {
     if (checking) return;
     checking = true;
     try {
-      final databaseFile = await resolvePeachTalkDatabaseFile();
+      final databaseFile =
+          cachedDatabaseFile ??= await resolvePeachTalkDatabaseFile();
       final walFile = File('${databaseFile.path}-wal');
       final databaseStat = await databaseFile.stat();
       final walStat = await walFile.stat();
@@ -46,7 +48,7 @@ final crossWindowDbRefreshProvider = Provider<Timer?>((ref) {
         });
       }
       previousSignature = signature;
-    } on FileSystemException {
+    } on Object {
       // The database or WAL can briefly be absent while SQLite initializes.
     } finally {
       checking = false;
@@ -55,7 +57,7 @@ final crossWindowDbRefreshProvider = Provider<Timer?>((ref) {
 
   unawaited(checkForChanges());
   final timer = Timer.periodic(
-    const Duration(milliseconds: 700),
+    const Duration(milliseconds: 1500),
     (_) => unawaited(checkForChanges()),
   );
   ref.onDispose(timer.cancel);

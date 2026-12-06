@@ -219,11 +219,18 @@ String buildDefaultRelationshipNotes(Iterable<String> memberIds) {
   allPeers(const ['atsuko', 'misaki', 'hiyori'], '아리우스 스쿼드의 이 방 멤버들은 서로 이름으로 호칭. 히요리는 존댓말.');
 
   // 미식연구회
-  pair('junko', 'haruna', '준코 → 하루나: "하루나 선배". 하루나는 우아한 존댓말.');
-  pair('junko', 'akari', '준코 → 아카리: "아카리 선배".');
-  pair('junko', 'izumi', '준코·이즈미: 동갑으로 이름 호칭, 반말.');
+  pair('junko', 'haruna', '준코 → 하루나: "하루나", 반말. 하루나 → 준코: "준코 씨", 우아한 존댓말.');
+  pair('junko', 'akari', '준코 → 아카리: "아카리", 반말.');
+  pair('junko', 'izumi', '준코·이즈미: 동갑으로 서로 이름 호칭, 반말.');
   for (final member in const ['izumi', 'akari']) {
-    pair('haruna', member, '하루나 → ${member == 'izumi' ? '이즈미' : '아카리'}: 우아한 존댓말.');
+    final name = member == 'izumi' ? '이즈미' : '아카리';
+    pair('haruna', member, '하루나 → $name: "$name 씨", 우아한 존댓말.');
+  }
+  if (has('haruna')) {
+    lines.add('하루나는 기본적으로 모든 상대를 "<이름> 씨"로 부르며 우아한 존댓말을 쓴다.');
+  }
+  if (has('junko')) {
+    lines.add('준코는 기본적으로 모든 상대에게 반말을 쓴다.');
   }
 
   final honorifics = _studentHonorificsCache;
@@ -286,6 +293,8 @@ bool isOutdatedBuiltInRelationshipNotes(String notes) {
     '아카네 → 아스나: "아스나 님"',
     '아카네 → 카린: "카린 님"',
     '아카네 → 토키: "토키 님"',
+    '준코 → 하루나: "하루나 선배"',
+    '준코 → 아카리: "아카리 선배"',
   ];
   return oldFragments.any(notes.contains);
 }

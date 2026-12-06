@@ -33,15 +33,16 @@ bool isRoboticAiRefusalText(String text) {
 bool isSafetyBlockError(Object error) {
   final message = error.toString().toLowerCase();
   const markers = <String>[
-    'safety',
     'prohibited_content',
     'content_filter',
     'content policy',
     'content_policy',
-    'refusal',
-    'blocked',
-    'unsafe',
     'policy violation',
+    'safety_ratings',
+    'finish_reason: safety',
+    'finishreason: safety',
+    'blocked_reason',
+    'safety block',
   ];
   return markers.any(message.contains);
 }

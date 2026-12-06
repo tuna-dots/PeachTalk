@@ -351,7 +351,7 @@ final class ChatController extends Notifier<ChatUiState> {
   Future<LlmReplyResult> _generateWithTransientRetry(
     LlmProvider provider,
     LlmPromptPayload payload,
-  ) async {
+  ) => (() async {
     try {
       return await provider.generateReply(payload);
     } on Object catch (error) {
@@ -359,7 +359,7 @@ final class ChatController extends Notifier<ChatUiState> {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       return provider.generateReply(payload);
     }
-  }
+  })().timeout(const Duration(seconds: 110));
 
   String createTemporarySession(String studentId) {
     final now = DateTime.now().toUtc();

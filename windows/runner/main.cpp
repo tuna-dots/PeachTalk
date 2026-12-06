@@ -38,6 +38,26 @@ bool HasArgument(const std::vector<std::string>& arguments,
          arguments.end();
 }
 
+void ClampWindowRectToWorkArea(RECT& rect, const RECT& work,
+                               int margin = 12) {
+  const LONG rect_margin = static_cast<LONG>(margin);
+  const LONG max_width =
+      (std::max)(1L, (work.right - work.left) - rect_margin * 2L);
+  const LONG max_height =
+      (std::max)(1L, (work.bottom - work.top) - rect_margin * 2L);
+  const LONG width = std::clamp(rect.right - rect.left, 1L, max_width);
+  const LONG height = std::clamp(rect.bottom - rect.top, 1L, max_height);
+  const LONG min_left = work.left + rect_margin;
+  const LONG max_left = work.right - rect_margin - width;
+  const LONG min_top = work.top + rect_margin;
+  const LONG max_top = work.bottom - rect_margin - height;
+
+  rect.left = std::clamp(rect.left, min_left, max_left);
+  rect.top = std::clamp(rect.top, min_top, max_top);
+  rect.right = rect.left + width;
+  rect.bottom = rect.top + height;
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -86,7 +106,29 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW",
                                   window_title.c_str());
     if (existing != nullptr) {
-      ::ShowWindow(existing, SW_RESTORE);
+      if (::IsIconic(existing)) {
+        ::ShowWindow(existing, SW_RESTORE);
+      }
+      RECT existing_rect{};
+      HMONITOR existing_monitor =
+          ::MonitorFromWindow(existing, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO existing_monitor_info{sizeof(existing_monitor_info)};
+      if (::GetWindowRect(existing, &existing_rect) &&
+          ::GetMonitorInfoW(existing_monitor, &existing_monitor_info)) {
+        const RECT& existing_work = existing_monitor_info.rcWork;
+        if (existing_rect.left < existing_work.left ||
+            existing_rect.right > existing_work.right ||
+            existing_rect.top < existing_work.top ||
+            existing_rect.bottom > existing_work.bottom) {
+          ClampWindowRectToWorkArea(existing_rect, existing_work);
+          ::SetWindowPos(
+              existing, nullptr, static_cast<int>(existing_rect.left),
+              static_cast<int>(existing_rect.top),
+              static_cast<int>(existing_rect.right - existing_rect.left),
+              static_cast<int>(existing_rect.bottom - existing_rect.top),
+              SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+      }
       ::SetWindowPos(existing, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
       ::SetWindowPos(existing, HWND_NOTOPMOST, 0, 0, 0, 0,
@@ -121,9 +163,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const int max_height = (std::max)(1, work_height - 24);
   const int min_width = (std::min)(360, max_width);
   const int min_height = (std::min)(480, max_height);
-  const int phys_width = std::clamp(
+  int phys_width = std::clamp(
       static_cast<int>(logical_width * scale), min_width, max_width);
-  const int phys_height = std::clamp(
+  int phys_height = std::clamp(
       static_cast<int>(logical_height * scale), min_height, max_height);
   const int cascade = is_secondary
                           ? static_cast<int>(
@@ -132,20 +174,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   int phys_x = work.left + (work_width - phys_width) / 2 + cascade;
   int phys_y = work.top + (work_height - phys_height) / 2 + cascade;
   RECT main_rect{};
-  if (is_secondary && main_window != nullptr && !::IsZoomed(main_window) &&
-      ::GetWindowRect(main_window, &main_rect) &&
-      main_rect.right + 16 + phys_width <= work.right) {
-    phys_x = main_rect.right + 16 + cascade;
-    phys_y = main_rect.top + cascade;
+  if (is_secondary && main_window != nullptr && !::IsIconic(main_window) &&
+      !::IsZoomed(main_window) &&
+      ::GetWindowRect(main_window, &main_rect)) {
+    if (main_rect.right + 12 + cascade + phys_width <= work.right - 12) {
+      phys_x = main_rect.right + 12 + cascade;
+      phys_y = main_rect.top + cascade;
+    } else if (main_rect.left - 12 - phys_width >= work.left + 12) {
+      phys_x = main_rect.left - 12 - phys_width;
+      phys_y = main_rect.top + cascade;
+    }
   }
-  const int clamp_min_x = static_cast<int>(work.left) + 8;
-  const int clamp_max_x =
-      (std::max)(clamp_min_x, static_cast<int>(work.right) - phys_width - 8);
-  const int clamp_min_y = static_cast<int>(work.top) + 8;
-  const int clamp_max_y =
-      (std::max)(clamp_min_y, static_cast<int>(work.bottom) - phys_height - 8);
-  phys_x = std::clamp(phys_x, clamp_min_x, clamp_max_x);
-  phys_y = std::clamp(phys_y, clamp_min_y, clamp_max_y);
+  RECT placement_rect{static_cast<LONG>(phys_x), static_cast<LONG>(phys_y),
+                      static_cast<LONG>(phys_x + phys_width),
+                      static_cast<LONG>(phys_y + phys_height)};
+  ClampWindowRectToWorkArea(placement_rect, work);
+  phys_x = static_cast<int>(placement_rect.left);
+  phys_y = static_cast<int>(placement_rect.top);
+  phys_width = static_cast<int>(placement_rect.right - placement_rect.left);
+  phys_height = static_cast<int>(placement_rect.bottom - placement_rect.top);
 
   if (!window.Create(window_title, Win32Window::Point(40, 40),
                      Win32Window::Size(logical_width, logical_height))) {
@@ -156,6 +203,26 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (hwnd != nullptr) {
     ::SetWindowPos(hwnd, HWND_TOPMOST, phys_x, phys_y, phys_width, phys_height,
                    SWP_SHOWWINDOW);
+    RECT actual_rect{};
+    HMONITOR actual_monitor =
+        ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO actual_monitor_info{sizeof(actual_monitor_info)};
+    if (::GetWindowRect(hwnd, &actual_rect) &&
+        ::GetMonitorInfoW(actual_monitor, &actual_monitor_info)) {
+      const RECT& actual_work = actual_monitor_info.rcWork;
+      if (actual_rect.left < actual_work.left ||
+          actual_rect.right > actual_work.right ||
+          actual_rect.top < actual_work.top ||
+          actual_rect.bottom > actual_work.bottom) {
+        ClampWindowRectToWorkArea(actual_rect, actual_work);
+        ::SetWindowPos(
+            hwnd, HWND_TOPMOST, static_cast<int>(actual_rect.left),
+            static_cast<int>(actual_rect.top),
+            static_cast<int>(actual_rect.right - actual_rect.left),
+            static_cast<int>(actual_rect.bottom - actual_rect.top),
+            SWP_SHOWWINDOW);
+      }
+    }
     ::SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                    SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     ::SetForegroundWindow(hwnd);

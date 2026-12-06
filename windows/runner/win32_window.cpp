@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -183,8 +185,18 @@ Win32Window::MessageHandler(HWND hwnd,
       MINMAXINFO* info = reinterpret_cast<MINMAXINFO*>(lparam);
       const UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
       const double scale_factor = dpi / 96.0;
-      info->ptMinTrackSize.x = Scale(360, scale_factor);
-      info->ptMinTrackSize.y = Scale(640, scale_factor);
+      HMONITOR monitor =
+          MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO monitor_info{sizeof(monitor_info)};
+      if (GetMonitorInfoW(monitor, &monitor_info)) {
+        const RECT& work = monitor_info.rcWork;
+        info->ptMinTrackSize.x =
+            (std::min)(static_cast<LONG>(Scale(320, scale_factor)),
+                       (std::max)(200L, (work.right - work.left) - 24L));
+        info->ptMinTrackSize.y =
+            (std::min)(static_cast<LONG>(Scale(440, scale_factor)),
+                       (std::max)(240L, (work.bottom - work.top) - 24L));
+      }
       return 0;
     }
 
@@ -197,12 +209,31 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
 
     case WM_DPICHANGED: {
-      auto newRectSize = reinterpret_cast<RECT*>(lparam);
-      LONG newWidth = newRectSize->right - newRectSize->left;
-      LONG newHeight = newRectSize->bottom - newRectSize->top;
+      RECT new_rect = *reinterpret_cast<RECT*>(lparam);
+      HMONITOR monitor =
+          MonitorFromRect(&new_rect, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO monitor_info{sizeof(monitor_info)};
+      if (GetMonitorInfoW(monitor, &monitor_info)) {
+        const RECT& work = monitor_info.rcWork;
+        const LONG max_width = (std::max)(1L, work.right - work.left);
+        const LONG max_height = (std::max)(1L, work.bottom - work.top);
+        const LONG width =
+            std::clamp(new_rect.right - new_rect.left, 1L, max_width);
+        const LONG height =
+            std::clamp(new_rect.bottom - new_rect.top, 1L, max_height);
+        new_rect.left = std::clamp(new_rect.left, work.left,
+                                   work.right - width);
+        new_rect.top = std::clamp(new_rect.top, work.top,
+                                  work.bottom - height);
+        new_rect.right = new_rect.left + width;
+        new_rect.bottom = new_rect.top + height;
+      }
 
-      SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
-                   newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      SetWindowPos(hwnd, nullptr, static_cast<int>(new_rect.left),
+                   static_cast<int>(new_rect.top),
+                   static_cast<int>(new_rect.right - new_rect.left),
+                   static_cast<int>(new_rect.bottom - new_rect.top),
+                   SWP_NOZORDER | SWP_NOACTIVATE);
 
       return 0;
     }

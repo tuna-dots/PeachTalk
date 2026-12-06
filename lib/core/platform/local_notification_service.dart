@@ -95,13 +95,13 @@ New-ItemProperty -Path \$appIdPath -Name 'DisplayName' -Value 'PeachTalk' -Prope
 ''';
 
       try {
-        await Process.run('powershell.exe', <String>[
+        await Process.start('powershell.exe', <String>[
           '-NoProfile',
           '-WindowStyle',
           'Hidden',
           '-EncodedCommand',
           encodePowerShellUtf16LeBase64(script),
-        ]);
+        ], mode: ProcessStartMode.detached);
       } catch (_) {
         return;
       }

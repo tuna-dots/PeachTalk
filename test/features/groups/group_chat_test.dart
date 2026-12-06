@@ -83,6 +83,14 @@ void main() {
     );
   });
 
+  test('Gourmet Research Society uses canon Junko and Haruna calls', () async {
+    await loadStudentHonorifics();
+    final notes = buildDefaultRelationshipNotes(const ['junko', 'haruna']);
+
+    expect(notes, contains('준코 → 하루나: "하루나"'));
+    expect(notes, contains('하루나 → 준코: "준코 씨"'));
+  });
+
   test('GroupChatStore persists the complete room lifecycle', () async {
     final dir = await Directory.systemTemp.createTemp('group-chat-store-');
     addTearDown(() => dir.delete(recursive: true));
