@@ -373,8 +373,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final messages = widget.isTemporary
         ? temporarySession?.messages ?? const <Message>[]
         : messagesAsync.value ?? const <Message>[];
-    final hasVoiceModule =
-        ref.watch(dotsVoiceDiscoveryProvider).value?.hasVoicePacks ?? false;
+    final hasVoiceModule = isVoiceCallAvailable &&
+        !widget.isTemporary &&
+        (ref.watch(dotsVoiceDiscoveryProvider).value?.hasVoicePacks ?? false);
     final autoVoiceEnabled = isVoiceCallAvailable &&
         !widget.isTemporary &&
         ref.watch(chatAutoVoiceStudentIdsProvider).contains(widget.studentId);
