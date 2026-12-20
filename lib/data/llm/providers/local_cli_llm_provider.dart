@@ -33,12 +33,15 @@ class LocalCliLlmProvider implements LlmProvider {
     required this.credentialStore,
     PromptAssembler? promptAssembler,
     CliProcessRunner? processRunner,
+    CliProcessRunner? copilotProcessRunner,
   }) : _promptAssembler = promptAssembler ?? PromptAssembler(),
-       _processRunner = processRunner ?? _runProcess;
+       _processRunner = processRunner ?? _runProcess,
+       _copilotProcessRunner = copilotProcessRunner ?? _runCopilotProcess;
 
   final SecureCredentialStore credentialStore;
   final PromptAssembler _promptAssembler;
   final CliProcessRunner _processRunner;
+  final CliProcessRunner _copilotProcessRunner;
 
   @override
   String get id => 'local-cli';
@@ -60,7 +63,9 @@ class LocalCliLlmProvider implements LlmProvider {
     final prompt = '[시스템 지침]\n${assembled.systemInstruction.trim()}\n\n'
         '[대화 기록]\n${history.isEmpty ? "(없음)" : history}\n\n'
         '[최종 지시]\n반드시 JSON 객체만 출력해.';
-    return parseStructuredLlmReply(await _complete(prompt));
+    return parseStructuredLlmReply(
+      await _complete(prompt, isTemporary: payload.isTemporary),
+    );
   }
 
   @override
@@ -79,24 +84,27 @@ class LocalCliLlmProvider implements LlmProvider {
     return 'CLI 연결 성공: 로컬 명령이 정상적으로 응답했습니다.';
   }
 
-  Future<String> _complete(String prompt) async {
+  Future<String> _complete(String prompt, {bool isTemporary = false}) async {
     final config = (await credentialStore.loadSettings()).localCli;
     if (!config.isConfigured) {
       throw const LlmException('로컬 CLI 실행 명령을 입력해 주세요.');
     }
-    final args = splitCliArguments(config.arguments);
-    _appendModelArgument(args, config);
-    final usesPromptPlaceholder = args.any((arg) => arg.contains('{prompt}'));
-    final resolvedArgs = args
-        .map((arg) => arg.replaceAll('{prompt}', prompt))
-        .toList(growable: false);
-    try {
-      final result = await _processRunner(
-        config.executable.trim(),
-        resolvedArgs,
-        usesPromptPlaceholder ? '' : prompt,
-        const Duration(seconds: 90),
+    final isCopilot = config.preset == LocalCliPreset.copilot;
+    if (isCopilot && isTemporary) {
+      throw const TemporaryChatUnsupported(
+        'Copilot CLI는 PC에 기록을 남겨 임시 채팅에서 사용할 수 없습니다. '
+        '설정에서 다른 AI를 선택해 주세요.',
       );
+    }
+    try {
+      final result = isCopilot
+          ? await _copilotProcessRunner(
+              config.executable.trim(),
+              copilotCliArguments(config.model),
+              copilotCliPrompt(prompt),
+              const Duration(seconds: 90),
+            )
+          : await _runCustomConfig(config, prompt);
       if (result.exitCode != 0) {
         final detail = result.stderr.trim();
         throw LlmException(
@@ -110,6 +118,13 @@ class LocalCliLlmProvider implements LlmProvider {
     } on TimeoutException catch (error) {
       throw LlmException('CLI 응답 시간이 90초를 초과했습니다.', error);
     } on ProcessException catch (error) {
+      if (isCopilot) {
+        throw LlmException(
+          'GitHub Copilot CLI 실행 파일을 찾거나 시작하지 못했습니다. '
+          'CLI 설치와 실행 파일 경로를 확인해 주세요.',
+          error,
+        );
+      }
       throw LlmException(
         'CLI를 찾거나 실행하지 못했습니다: ${config.executable.trim()}',
         error,
@@ -119,9 +134,29 @@ class LocalCliLlmProvider implements LlmProvider {
     }
   }
 
+  Future<CliProcessResult> _runCustomConfig(
+    LocalCliConfig config,
+    String prompt,
+  ) {
+    final args = splitCliArguments(config.arguments);
+    _appendModelArgument(args, config);
+    final usesPromptPlaceholder = args.any((arg) => arg.contains('{prompt}'));
+    final resolvedArgs = args
+        .map((arg) => arg.replaceAll('{prompt}', prompt))
+        .toList(growable: false);
+    return _processRunner(
+      config.executable.trim(),
+      resolvedArgs,
+      usesPromptPlaceholder ? '' : prompt,
+      const Duration(seconds: 90),
+    );
+  }
+
   void _appendModelArgument(List<String> args, LocalCliConfig config) {
     final model = config.model.trim();
-    if (model.isEmpty || args.contains('--model') || args.contains('-m')) return;
+    if (model.isEmpty || args.contains('--model') || args.contains('-m')) {
+      return;
+    }
     switch (config.preset) {
       case LocalCliPreset.claude:
         args.addAll(['--model', model]);
@@ -129,12 +164,143 @@ class LocalCliLlmProvider implements LlmProvider {
       case LocalCliPreset.gemini:
         args.addAll(['-m', model]);
       case LocalCliPreset.custom:
+      case LocalCliPreset.copilot:
         break;
     }
   }
 
   static String _shorten(String text) =>
       text.length <= 300 ? text : '${text.substring(0, 300)}…';
+}
+
+List<String> copilotCliArguments(String model) => [
+  // Piped stdin is Copilot's prompt. An explicit --prompt overrides stdin.
+  '--silent',
+  '--no-color',
+  '--log-level=none',
+  '--disable-client-telemetry',
+  '--no-ask-user',
+  // An empty allowlist can expose all tools. Exclude the sole allowed tool.
+  '--available-tools=ask_user',
+  '--excluded-tools=ask_user',
+  '--deny-tool=read,shell,url,write,memory',
+  '--disable-builtin-mcps',
+  '--disable-mcp-server=computer-use',
+  '--no-custom-instructions',
+  '--sync-session=off',
+  if (model.trim().isNotEmpty) '--model=${model.trim()}',
+];
+
+String copilotCliPrompt(String prompt) =>
+    // Copilot treats an ASCII @ followed by a path as a file attachment.
+    prompt.replaceAll('@', '＠');
+
+Future<CliProcessResult> _runCopilotProcess(
+  String executable,
+  List<String> arguments,
+  String stdinText,
+  Duration timeout,
+) async {
+  final process = await startCopilotCli(executable, arguments);
+  final stdout = process.stdout.transform(utf8.decoder).join();
+  final stderr = process.stderr.transform(utf8.decoder).join();
+  process.stdin.add(utf8.encode(stdinText));
+  try {
+    final result = await Future.wait<Object>([
+      process.exitCode,
+      stdout,
+      stderr,
+      process.stdin.close().then((_) => true),
+    ]).timeout(timeout);
+    return CliProcessResult(
+      exitCode: result[0] as int,
+      stdout: result[1] as String,
+      stderr: result[2] as String,
+    );
+  } finally {
+    process.kill();
+  }
+}
+
+Future<Process> startCopilotCli(
+  String executable,
+  List<String> arguments,
+) async {
+  final environment = Map<String, String>.of(Platform.environment)
+    ..removeWhere((key, _) {
+      final name = key.toUpperCase();
+      return name == 'COPILOT_ALLOW_ALL' ||
+          name == 'COPILOT_ASSISTED_APPROVAL' ||
+          name == 'COPILOT_CUSTOM_INSTRUCTIONS_DIRS' ||
+          name == 'COPILOT_SKILLS_DIRS' ||
+          name == 'COPILOT_AUTO_UPDATE' ||
+          name.startsWith('GITHUB_COPILOT_PROMPT_MODE_') ||
+          name.startsWith('OTEL_') ||
+          name.startsWith('COPILOT_OTEL_');
+    })
+    ..['COPILOT_AUTO_UPDATE'] = 'false';
+  final resolved = _resolveCopilotExecutable(executable, environment);
+  final workspace = await Directory.systemTemp.createTemp('peachtalk-copilot-');
+  try {
+    final process = await Process.start(
+      resolved,
+      arguments,
+      workingDirectory: workspace.path,
+      environment: environment,
+      includeParentEnvironment: false,
+    );
+    unawaited(process.exitCode.then((_) => _removeCopilotWorkspace(workspace)));
+    return process;
+  } catch (_) {
+    await _removeCopilotWorkspace(workspace);
+    rethrow;
+  }
+}
+
+String _resolveCopilotExecutable(
+  String executable,
+  Map<String, String> environment,
+) {
+  final isWindows = Platform.isWindows;
+  final windowsPath = environment.entries
+      .where((entry) => entry.key.toUpperCase() == 'PATH')
+      .map((entry) => entry.value)
+      .firstOrNull;
+  final paths = isWindows
+      ? windowsPath?.split(';') ?? const <String>[]
+      : _unixCliExecutableDirectories(environment);
+  final name = isWindows && executable.toLowerCase() == 'copilot'
+      ? 'copilot.exe'
+      : executable;
+  if (isWindows && !name.toLowerCase().endsWith('.exe')) {
+    throw ProcessException(executable, const [], 'Native .exe required.');
+  }
+  final isPath = name.contains('/') || name.contains(r'\');
+  for (final candidate
+      in isPath
+          ? [File(name).absolute]
+          : [
+              for (final path in paths)
+                if (File(path.replaceAll('"', '')).isAbsolute)
+                  File(
+                    '${path.replaceAll('"', '')}${Platform.pathSeparator}$name',
+                  ),
+            ]) {
+    if (candidate.existsSync()) return candidate.path;
+  }
+  throw ProcessException(
+    executable,
+    const [],
+    'Copilot CLI executable not found.',
+  );
+}
+
+Future<void> _removeCopilotWorkspace(Directory workspace) async {
+  try {
+    await workspace.delete();
+  } on FileSystemException {
+    // Do not remove unexpected files or mask the CLI result.
+  }
 }
 
 List<String> splitCliArguments(String source) {

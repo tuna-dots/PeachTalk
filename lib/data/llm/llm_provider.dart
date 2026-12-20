@@ -30,6 +30,7 @@ final class LlmPromptPayload {
     this.fanonMemePrompt = '',
     this.includeFanonMemes = false,
     this.currentContextHint = '',
+    this.isTemporary = false,
   });
 
   final String systemPrompt;
@@ -43,6 +44,16 @@ final class LlmPromptPayload {
   final String fanonMemePrompt;
   final bool includeFanonMemes;
   final String currentContextHint;
+  final bool isTemporary;
+}
+
+final class TemporaryChatUnsupported implements Exception {
+  const TemporaryChatUnsupported(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 final class LlmPromptMessage {

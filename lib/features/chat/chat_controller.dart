@@ -431,6 +431,7 @@ final class ChatController extends Notifier<ChatUiState> {
               sharedNotes: teacher?.sharedNotes ?? '',
               memoryText: '',
               recentMessages: _toPromptMessages(currentSession.messages),
+              isTemporary: true,
               moodState: '평온',
               moodNote: '',
               fanonMemePrompt: student.fanonMemePrompt,
@@ -475,9 +476,14 @@ final class ChatController extends Notifier<ChatUiState> {
           ),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (ref.mounted && state.temporarySessionById(sessionId) != null) {
-        _setTemporaryError(sessionId, '답장을 불러오지 못했습니다. 다시 시도해 주세요.');
+        _setTemporaryError(
+          sessionId,
+          error is TemporaryChatUnsupported
+              ? error.message
+              : '답장을 불러오지 못했습니다. 다시 시도해 주세요.',
+        );
       }
     } finally {
       if (ref.mounted && state.temporarySessionById(sessionId) != null) {

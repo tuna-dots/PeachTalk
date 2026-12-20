@@ -453,7 +453,9 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
   LocalCliConfig _currentLocalCliConfig() => LocalCliConfig(
     preset: _localCliPreset,
     executable: _localCliExecutableController.text.trim(),
-    arguments: _localCliArgumentsController.text.trim(),
+    arguments: _localCliPreset == LocalCliPreset.copilot
+        ? _localCliPreset.defaultArgs
+        : _localCliArgumentsController.text.trim(),
     model: _localCliModelController.text.trim(),
   );
 
@@ -703,7 +705,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
-                              '컴퓨터에 직접 설치·로그인해 둔 공식 CLI(Claude Code, Codex, Gemini 등)를 로컬 프로세스로 호출합니다.',
+                              '컴퓨터에 설치하고 로그인한 CLI를 사용합니다.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.black54,
@@ -726,24 +728,44 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                                   .toList(growable: false),
                             ),
                             const SizedBox(height: 16),
+                            if (_localCliPreset == LocalCliPreset.copilot) ...[
+                              SelectableText(
+                                '터미널에서 아래 명령으로 최신 Copilot CLI를 설치하세요.\n'
+                                '${Platform.isWindows ? 'winget install GitHub.Copilot' : 'brew install --cask copilot-cli'}\n'
+                                '설치가 끝나면 새 터미널에서 copilot login을 실행해 GitHub에 로그인하세요. '
+                                '그다음 피치톡을 다시 열고 연결을 테스트하세요. '
+                                '대화에 필요한 내용은 Copilot으로 전송되며 PC에 CLI 기록이 남습니다. '
+                                '임시 채팅에서는 사용할 수 없습니다.',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                             TextField(
                               controller: _localCliExecutableController,
                               autocorrect: false,
                               enableSuggestions: false,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 labelText: '실행 명령',
-                                hintText: 'claude, codex, gemini 등',
+                                hintText:
+                                    _localCliPreset == LocalCliPreset.copilot
+                                    ? 'copilot 또는 실행 파일 경로'
+                                    : 'claude, codex, gemini 등',
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _localCliArgumentsController,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              decoration: const InputDecoration(
-                                labelText: '실행 인자',
+                            if (_localCliPreset != LocalCliPreset.copilot) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _localCliArgumentsController,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                decoration: const InputDecoration(
+                                  labelText: '실행 인자',
+                                ),
                               ),
-                            ),
+                            ],
                             const SizedBox(height: 12),
                             TextField(
                               controller: _localCliModelController,

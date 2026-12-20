@@ -103,12 +103,14 @@ enum LocalCliPreset {
   claude,
   codex,
   gemini,
+  copilot,
   custom;
 
   String get displayName => switch (this) {
     claude => 'Claude Code CLI',
     codex => 'Codex CLI',
     gemini => 'Gemini CLI',
+    copilot => 'GitHub Copilot CLI',
     custom => 'Custom CLI',
   };
 
@@ -116,6 +118,7 @@ enum LocalCliPreset {
     claude => 'claude',
     codex => 'codex',
     gemini => 'gemini',
+    copilot => 'copilot',
     custom => '',
   };
 
@@ -123,7 +126,7 @@ enum LocalCliPreset {
     claude => '-p --output-format text',
     codex => 'exec --skip-git-repo-check --sandbox read-only -',
     gemini => '-p "위 지침과 대화에 맞춰 반드시 JSON 객체만 출력해."',
-    custom => '',
+    copilot || custom => '',
   };
 }
 

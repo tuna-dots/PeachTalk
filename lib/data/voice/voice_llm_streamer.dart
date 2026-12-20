@@ -326,6 +326,10 @@ class VoiceLlmStreamer {
     if (!config.isConfigured) {
       throw const LlmException('로컬 CLI 실행 명령을 입력해 주세요.');
     }
+    if (config.preset == LocalCliPreset.copilot) {
+      yield* _streamCopilotCli(prompt, config, cancelToken);
+      return;
+    }
     final args = splitCliArguments(config.arguments);
     _appendCliModel(args, config);
     final usesPlaceholder = args.any((arg) => arg.contains('{prompt}'));
@@ -359,9 +363,44 @@ class VoiceLlmStreamer {
     }
   }
 
+  Stream<String> _streamCopilotCli(
+    String prompt,
+    LocalCliConfig config,
+    VoiceCancelToken cancelToken,
+  ) async* {
+    if (cancelToken.isCancelled) return;
+    final process = await startCopilotCli(
+      config.executable.trim(),
+      copilotCliArguments(config.model),
+    );
+    cancelToken.onCancel(() => process.kill());
+    final stderr = process.stderr.transform(utf8.decoder).join();
+    try {
+      if (cancelToken.isCancelled) return;
+      process.stdin.add(utf8.encode(copilotCliPrompt(prompt)));
+      await process.stdin.close();
+      await for (final chunk in process.stdout.transform(utf8.decoder)) {
+        if (cancelToken.isCancelled) return;
+        if (chunk.isNotEmpty) yield chunk;
+      }
+      final exitCode = await process.exitCode;
+      final stderrText = (await stderr).trim();
+      if (!cancelToken.isCancelled && exitCode != 0) {
+        throw LlmException(
+          'GitHub Copilot CLI 실행이 종료 코드 $exitCode로 실패했습니다.'
+          '${stderrText.isEmpty ? '' : ' $stderrText'}',
+        );
+      }
+    } finally {
+      process.kill();
+    }
+  }
+
   void _appendCliModel(List<String> args, LocalCliConfig config) {
     final model = config.model.trim();
-    if (model.isEmpty || args.contains('--model') || args.contains('-m')) return;
+    if (model.isEmpty || args.contains('--model') || args.contains('-m')) {
+      return;
+    }
     switch (config.preset) {
       case LocalCliPreset.claude:
         args.addAll(['--model', model]);
@@ -369,6 +408,7 @@ class VoiceLlmStreamer {
       case LocalCliPreset.gemini:
         args.addAll(['-m', model]);
       case LocalCliPreset.custom:
+      case LocalCliPreset.copilot:
         break;
     }
   }

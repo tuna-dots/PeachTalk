@@ -537,6 +537,157 @@ void main() {
       },
     );
 
+    test('restores the saved Copilot CLI preset and model', () async {
+      final preset = LocalCliPreset.copilot;
+      final keyValueStore = InMemorySecureKeyValueStore();
+      final store = SecureCredentialStore(keyValueStore);
+      await store.saveLocalCliConfig(
+        LocalCliConfig(
+          preset: preset,
+          executable: preset.defaultExecutable,
+          arguments: preset.defaultArgs,
+          model: 'gpt-5-mini',
+        ),
+      );
+      await store.saveMode(LlmProviderMode.localCli);
+
+      final snapshot = await SecureCredentialStore(keyValueStore)
+          .loadSettings();
+      expect(snapshot.mode, LlmProviderMode.localCli);
+      expect(snapshot.localCli.preset, LocalCliPreset.copilot);
+      expect(snapshot.localCli.executable, 'copilot');
+      expect(snapshot.localCli.model, 'gpt-5-mini');
+    });
+
+    test('does not send temporary chats to Copilot', () async {
+      var invoked = false;
+      final provider = LocalCliLlmProvider(
+        credentialStore: await configured(
+          const LocalCliConfig(preset: LocalCliPreset.copilot, executable: 'copilot'),
+        ),
+        copilotProcessRunner: (_, _, _, _) async {
+          invoked = true;
+          throw StateError('Unexpected Copilot invocation');
+        },
+      );
+      await expectLater(
+        provider.generateReply(
+          const LlmPromptPayload(
+            systemPrompt: '',
+            typingStyle: '',
+            teacherDisplayName: '',
+            sharedNotes: '',
+            memoryText: '',
+            recentMessages: [],
+            isTemporary: true,
+          ),
+        ),
+        throwsA(isA<TemporaryChatUnsupported>()),
+      );
+      expect(invoked, isFalse);
+    });
+
+    test('sends Copilot chat and memory prompts via stdin', () async {
+      const chatMessage = '다음 줄을 그대로 읽어 줘.\n"따옴표" & | %PATH%';
+      const payload = LlmPromptPayload(
+        systemPrompt: '항상 차분하게 대화한다.',
+        typingStyle: '짧은 문장으로 말한다.',
+        teacherDisplayName: '선생님',
+        sharedNotes: '',
+        memoryText: '',
+        recentMessages: [
+          LlmPromptMessage(sender: 'teacher', content: chatMessage),
+          LlmPromptMessage(sender: 'teacher', content: '@private.txt'),
+        ],
+      );
+      const summary = '- 내일 도서관에서 만나기로 함';
+      final inputs = <String>[];
+      final provider = LocalCliLlmProvider(
+        credentialStore: await configured(
+          const LocalCliConfig(
+            preset: LocalCliPreset.copilot,
+            executable: 'copilot',
+            arguments: '--allow-all-tools "{prompt}"',
+            model: 'gpt-5-mini',
+          ),
+        ),
+        copilotProcessRunner: (executable, args, input, _) async {
+          expect(executable, 'copilot');
+          expect(
+            args,
+            containsAll([
+              '--silent',
+              '--no-ask-user',
+              '--available-tools=ask_user',
+              '--excluded-tools=ask_user',
+              '--disable-builtin-mcps',
+              '--model=gpt-5-mini',
+            ]),
+          );
+          expect(args, isNot(contains('--allow-all-tools')));
+          expect(args.any((arg) => arg.contains(chatMessage)), isFalse);
+          inputs.add(input);
+          return CliProcessResult(
+            exitCode: 0,
+            stdout: inputs.length == 1
+                ? '{"messages":["코파일럿 응답"],"choices":["답장"]}'
+                : '\n  $summary  \n',
+            stderr: '',
+          );
+        },
+      );
+
+      final reply = await provider.generateReply(payload);
+      expect(reply.messages, ['코파일럿 응답']);
+      expect(reply.choices, ['답장']);
+      expect(inputs.single, contains(chatMessage));
+      expect(inputs.single, isNot(contains('@private.txt')));
+      expect(inputs.single, contains('private.txt'));
+      expect(inputs.single, contains('[최종 지시]'));
+      expect(
+        await provider.summarizeMemory(
+          const MemorySummaryRequest(
+            currentMemoryText: '- 도서관을 자주 이용함',
+            unsummarizedMessages: [
+              LlmPromptMessage(sender: 'teacher', content: '내일 도서관에서 만나자.'),
+            ],
+          ),
+        ),
+        summary,
+      );
+      expect(inputs.last, contains('도서관을 자주 이용함'));
+      expect(inputs.last, contains('내일 도서관에서 만나자.'));
+    });
+
+    test(
+      'uses the Copilot CLI model default when the model is blank',
+      () async {
+        final provider = LocalCliLlmProvider(
+          credentialStore: await configured(
+            const LocalCliConfig(
+              preset: LocalCliPreset.copilot,
+              executable: 'copilot',
+              arguments: '',
+            ),
+          ),
+          copilotProcessRunner: (_, args, input, _) async {
+            expect(
+              args.any((arg) => arg == '--model' || arg.startsWith('--model=')),
+              isFalse,
+            );
+            expect(input, contains('OK'));
+            return const CliProcessResult(
+              exitCode: 0,
+              stdout: 'OK',
+              stderr: '',
+            );
+          },
+        );
+
+        expect(await provider.testConnection(), contains('연결 성공'));
+      },
+    );
+
     test(
       'replaces a custom prompt placeholder instead of using stdin',
       () async {
