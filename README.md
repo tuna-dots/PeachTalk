@@ -34,14 +34,16 @@
 
 ## GitHub Copilot으로 대화하기 (Windows · macOS)
 
-1. [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)를 설치합니다. Windows에서는 PowerShell에서 `winget install GitHub.Copilot`, macOS에서는 터미널에서 `brew install --cask copilot-cli`를 실행합니다.
-2. 새 터미널에서 `copilot login`을 실행하고 GitHub 계정으로 로그인합니다.
-3. 피치톡을 다시 열고 **설정 → 로컬 CLI 연결 → GitHub Copilot CLI**를 선택합니다. 모델을 비워 두면 CLI의 기본 모델을 사용합니다. 실행 파일을 찾지 못하면 전체 경로를 입력합니다. Windows에서는 `copilot.exe`가 필요합니다.
-4. **CLI 연결 테스트**를 누르고 성공하면 **저장하고 사용하기**를 누릅니다. 테스트와 대화, 선톡, 기억 요약은 선택한 계정의 사용량에 포함될 수 있습니다.
+1. 톱니바퀴를 눌러 **AI 연결 설정**을 열고 맨 위의 **GitHub Copilot**을 찾습니다.
+2. **Copilot CLI 설치**를 누릅니다. 피치톡이 [공식 설치 파일](https://github.com/github/copilot-cli/releases/tag/v1.0.129)을 내려받아 SHA-256을 확인하고 사용자별 앱 폴더에 설치합니다. 기존 CLI를 찾으면 이 단계는 생략됩니다.
+3. **GitHub 로그인**을 누르고 기본 브라우저에서 승인을 마칩니다. 이미 CLI에 로그인했다면 이 단계를 건너뛸 수 있습니다.
+4. 피치톡에서 **연결 테스트 후 사용**을 누릅니다. 응답을 확인한 뒤 Copilot으로 전환합니다. 테스트, 대화, 선톡, 기억 요약은 계정의 사용량에 포함될 수 있습니다.
+
+**수동 설정**에서 실행 파일 경로와 모델을 지정할 수 있습니다. 경로를 수정했다면 **새로고침**을 누르세요. 모델을 비워 두면 CLI 기본 모델을 사용합니다. GitHub 인증 정보는 [Copilot CLI](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)가 관리합니다.
 
 대화에 필요한 프로필, 기억, 메시지가 Copilot CLI로 전달됩니다. 피치톡은 CLI의 세션 동기화를 끄지만 PC에는 세션 기록이 남으므로 임시 채팅에는 다른 AI를 선택하세요. 기존 CLI에 설정한 사용자 훅이나 확장 기능도 확인하세요. Android에서는 로컬 CLI 연결을 지원하지 않습니다.
 
 ## 개인정보 및 보안 안내
 
-- ChatGPT 로그인 토큰과 API 키는 외부 서버에 절대 전송되지 않고 각 기기의 보안 저장소에만 보관됩니다.
+- 피치톡은 ChatGPT 로그인 토큰과 API 키를 기기별 보안 저장소에 보관하며 기기 간 동기화에서 제외합니다.
 - 동기화 계정은 사용자별로 행 수준 보안(RLS)이 적용되어 다른 사용자의 대화나 설정에 접근할 수 없습니다.

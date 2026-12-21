@@ -76,16 +76,20 @@ class LocalCliLlmProvider implements LlmProvider {
     return normalizeMemoryText(await _complete(prompt));
   }
 
-  Future<String> testConnection() async {
-    final output = await _complete('OK만 출력해.');
+  Future<String> testConnection([LocalCliConfig? candidate]) async {
+    final output = await _complete('OK만 출력해.', candidate: candidate);
     if (output.trim().isEmpty) {
       throw const LlmException('CLI가 빈 응답을 반환했습니다. 설정을 확인해 주세요.');
     }
     return 'CLI 연결 성공: 로컬 명령이 정상적으로 응답했습니다.';
   }
 
-  Future<String> _complete(String prompt, {bool isTemporary = false}) async {
-    final config = (await credentialStore.loadSettings()).localCli;
+  Future<String> _complete(
+    String prompt, {
+    bool isTemporary = false,
+    LocalCliConfig? candidate,
+  }) async {
+    final config = candidate ?? (await credentialStore.loadSettings()).localCli;
     if (!config.isConfigured) {
       throw const LlmException('로컬 CLI 실행 명령을 입력해 주세요.');
     }
@@ -239,7 +243,7 @@ Future<Process> startCopilotCli(
           name.startsWith('COPILOT_OTEL_');
     })
     ..['COPILOT_AUTO_UPDATE'] = 'false';
-  final resolved = _resolveCopilotExecutable(executable, environment);
+  final resolved = resolveCopilotExecutable(executable, environment);
   final workspace = await Directory.systemTemp.createTemp('peachtalk-copilot-');
   try {
     final process = await Process.start(
@@ -257,7 +261,7 @@ Future<Process> startCopilotCli(
   }
 }
 
-String _resolveCopilotExecutable(
+String resolveCopilotExecutable(
   String executable,
   Map<String, String> environment,
 ) {

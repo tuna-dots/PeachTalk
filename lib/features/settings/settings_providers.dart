@@ -173,8 +173,8 @@ class AiSettingsController extends AsyncNotifier<AiSettingsSnapshot> {
     await _refresh();
   }
 
-  Future<String> testLocalCliConnection() {
-    return ref.read(localCliLlmProvider).testConnection();
+  Future<String> testLocalCliConnection(LocalCliConfig candidate) {
+    return ref.read(localCliLlmProvider).testConnection(candidate);
   }
 }
 

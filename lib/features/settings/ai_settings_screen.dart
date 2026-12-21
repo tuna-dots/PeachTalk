@@ -14,7 +14,10 @@ import '../proactive/proactive_models.dart';
 import '../proactive/proactive_providers.dart';
 import '../voice/voice_feature_flag.dart';
 import '../voice/voice_settings_section.dart';
+import 'copilot_setup_card.dart';
 import 'settings_providers.dart';
+
+bool get _showsCopilotSetup => Platform.isWindows || Platform.isMacOS;
 
 class AiSettingsScreen extends ConsumerStatefulWidget {
   const AiSettingsScreen({super.key});
@@ -132,10 +135,14 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     _baseUrlController.text = snapshot.byok.baseUrl;
     _byokModelController.text = snapshot.byok.model;
     _apiKeyController.text = snapshot.byok.apiKey;
-    _localCliPreset = snapshot.localCli.preset;
-    _localCliExecutableController.text = snapshot.localCli.executable;
-    _localCliArgumentsController.text = snapshot.localCli.arguments;
-    _localCliModelController.text = snapshot.localCli.model;
+    final localCli =
+        _showsCopilotSetup && snapshot.localCli.preset == LocalCliPreset.copilot
+        ? const LocalCliConfig()
+        : snapshot.localCli;
+    _localCliPreset = localCli.preset;
+    _localCliExecutableController.text = localCli.executable;
+    _localCliArgumentsController.text = localCli.arguments;
+    _localCliModelController.text = localCli.model;
   }
 
   void _showMessage(String message) {
@@ -501,8 +508,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     });
     try {
       final notifier = ref.read(aiSettingsControllerProvider.notifier);
-      await notifier.saveLocalCliConfig(config, activate: false);
-      final result = await notifier.testLocalCliConnection();
+      final result = await notifier.testLocalCliConnection(config);
       if (!mounted) return;
       setState(() {
         _localCliStatus = result;
@@ -649,10 +655,25 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     ? 'gpt-5.1'
                     : snapshot.oauth.model;
                 final chatGptModels = _chatGptModels(currentChatGptModel);
+                final hasCopilot =
+                    _showsCopilotSetup &&
+                    snapshot.localCli.preset == LocalCliPreset.copilot;
                 return ListView(
                   controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (_showsCopilotSetup) ...[
+                      CopilotSetupCard(
+                        saved: snapshot.localCli,
+                        active:
+                            hasCopilot &&
+                            snapshot.mode == LlmProviderMode.localCli,
+                        onActivate: (config) => ref
+                            .read(aiSettingsControllerProvider.notifier)
+                            .saveLocalCliConfig(config, activate: true),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     _SecurityNotice(),
                     const SizedBox(height: 16),
                     _SettingsSection(
@@ -665,13 +686,37 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                                 snapshot.mode == LlmProviderMode.chatgptOAuth,
                             onTap: () => _setMode(LlmProviderMode.chatgptOAuth),
                           ),
+                          if (_showsCopilotSetup) ...[
+                            const SizedBox(height: 8),
+                            _ModeCard(
+                              title: hasCopilot
+                                  ? 'GitHub Copilot'
+                                  : 'GitHub Copilot 연결 설정 열기',
+                              selected:
+                                  hasCopilot &&
+                                  snapshot.mode == LlmProviderMode.localCli,
+                              onTap: () {
+                                if (hasCopilot) {
+                                  _setMode(LlmProviderMode.localCli);
+                                } else {
+                                  _scrollController.animateTo(
+                                    0,
+                                    duration: const Duration(milliseconds: 250),
+                                    curve: Curves.easeOut,
+                                  );
+                                }
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           _ModeCard(
                             title: 'API 키 / 로컬 AI 직접 연결',
                             selected: snapshot.mode == LlmProviderMode.byok,
                             onTap: () => _setMode(LlmProviderMode.byok),
                           ),
-                          if (!Platform.isAndroid && !Platform.isIOS) ...[
+                          if (!Platform.isAndroid &&
+                              !Platform.isIOS &&
+                              !hasCopilot) ...[
                             const SizedBox(height: 8),
                             _ModeCard(
                               title: '로컬 CLI',
@@ -704,9 +749,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
-                              '컴퓨터에 설치하고 로그인한 CLI를 사용합니다.',
-                              style: TextStyle(
+                            Text(
+                              _showsCopilotSetup
+                                  ? '컴퓨터에 설치하고 로그인한 CLI를 사용합니다. GitHub Copilot은 위의 전용 설정에서 연결할 수 있습니다.'
+                                  : '컴퓨터에 설치하고 로그인한 CLI를 사용합니다.',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: Colors.black54,
                               ),
@@ -716,6 +763,11 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                               spacing: 8,
                               runSpacing: 8,
                               children: LocalCliPreset.values
+                                  .where(
+                                    (preset) =>
+                                        !_showsCopilotSetup ||
+                                        preset != LocalCliPreset.copilot,
+                                  )
                                   .map(
                                     (preset) => ChoiceChip(
                                       label: Text(preset.displayName),
@@ -728,31 +780,13 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                                   .toList(growable: false),
                             ),
                             const SizedBox(height: 16),
-                            if (_localCliPreset == LocalCliPreset.copilot) ...[
-                              SelectableText(
-                                '터미널에서 아래 명령으로 최신 Copilot CLI를 설치하세요.\n'
-                                '${Platform.isWindows ? 'winget install GitHub.Copilot' : 'brew install --cask copilot-cli'}\n'
-                                '설치가 끝나면 새 터미널에서 copilot login을 실행해 GitHub에 로그인하세요. '
-                                '그다음 피치톡을 다시 열고 연결을 테스트하세요. '
-                                '대화에 필요한 내용은 Copilot으로 전송되며 PC에 CLI 기록이 남습니다. '
-                                '임시 채팅에서는 사용할 수 없습니다.',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.black54,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
                             TextField(
                               controller: _localCliExecutableController,
                               autocorrect: false,
                               enableSuggestions: false,
-                              decoration: InputDecoration(
+                              decoration: const InputDecoration(
                                 labelText: '실행 명령',
-                                hintText:
-                                    _localCliPreset == LocalCliPreset.copilot
-                                    ? 'copilot 또는 실행 파일 경로'
-                                    : 'claude, codex, gemini 등',
+                                hintText: 'claude, codex, gemini 등',
                               ),
                             ),
                             if (_localCliPreset != LocalCliPreset.copilot) ...[
@@ -1687,15 +1721,16 @@ class _SecurityNotice extends StatelessWidget {
           color: PeachTalkColors.pinkPrimary.withValues(alpha: 0.35),
         ),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.shield_outlined, color: PeachTalkColors.pinkDeep),
-          SizedBox(width: 10),
+          const Icon(Icons.shield_outlined, color: PeachTalkColors.pinkDeep),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '모든 로그인 토큰과 API 키는 외부 서버로 전송되지 않고, 이 기기의 보안 저장소에만 보관됩니다.',
-              style: TextStyle(
+              '피치톡은 API 키와 로그인 정보를 기기별로 관리합니다.'
+              '${Platform.isWindows || Platform.isMacOS ? ' GitHub 로그인 정보는 Copilot CLI가 관리합니다.' : ''}',
+              style: const TextStyle(
                 color: PeachTalkColors.textPrimary,
                 height: 1.45,
               ),
